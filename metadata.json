@@ -1,0 +1,6 @@
+{
+  "name": "Vlyncia Money Tracker",
+  "description": "Aplikasi pencatat keuangan pribadi offline bertema Gelap Crimson Elegan dalam Rupiah (IDR) dengan multi dompet, anggaran bulanan, grafik analisis, dan target tabungan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

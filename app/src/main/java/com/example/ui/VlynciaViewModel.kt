@@ -1,0 +1,473 @@
+package com.example.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.data.model.BudgetEntity
+import com.example.data.model.CategoryCatalog
+import com.example.data.model.CategoryMeta
+import com.example.data.model.SavingsGoalEntity
+import com.example.data.model.TransactionEntity
+import com.example.data.model.TransactionType
+import com.example.data.model.WalletEntity
+import com.example.data.model.WalletType
+import com.example.data.repository.MoneyRepository
+import com.example.util.DateTimeHelper
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+enum class BudgetStatus {
+    SAFE, WARNING, OVER
+}
+
+data class BudgetProgressItem(
+    val budget: BudgetEntity,
+    val category: CategoryMeta,
+    val spentAmount: Long
+) {
+    val remainingAmount: Long get() = budget.limitAmount - spentAmount
+    val rawRatio: Float get() = if (budget.limitAmount > 0L) spentAmount.toFloat() / budget.limitAmount.toFloat() else 0f
+    val clampedProgress: Float get() = rawRatio.coerceIn(0f, 1f)
+    val percentage: Int get() = (rawRatio * 100f).toInt()
+    val status: BudgetStatus
+        get() = when {
+            rawRatio > 1f -> BudgetStatus.OVER
+            rawRatio >= 0.8f -> BudgetStatus.WARNING
+            else -> BudgetStatus.SAFE
+        }
+}
+
+data class CategoryBreakdownItem(
+    val category: CategoryMeta,
+    val amount: Long,
+    val percentage: Float,
+    val transactionCount: Int
+)
+
+data class MonthlyTrendPoint(
+    val monthKey: String,
+    val label: String,
+    val income: Long,
+    val expense: Long
+)
+
+data class DayTransactionGroup(
+    val dayKey: String,
+    val headerLabel: String,
+    val netAmount: Long,
+    val items: List<TransactionEntity>
+)
+
+data class VlynciaUiState(
+    val selectedMonthKey: String = DateTimeHelper.currentMonthKey(),
+    val isBalanceHidden: Boolean = false,
+    val wallets: List<WalletEntity> = emptyList(),
+    val totalBalance: Long = 0L,
+    val monthlyIncome: Long = 0L,
+    val monthlyExpense: Long = 0L,
+    val recentTransactions: List<TransactionEntity> = emptyList(),
+    val searchQuery: String = "",
+    val selectedTypeFilter: TransactionType? = null,
+    val selectedWalletFilterId: Long? = null,
+    val groupedFilteredTransactions: List<DayTransactionGroup> = emptyList(),
+    val expenseBreakdown: List<CategoryBreakdownItem> = emptyList(),
+    val incomeBreakdown: List<CategoryBreakdownItem> = emptyList(),
+    val sixMonthTrend: List<MonthlyTrendPoint> = emptyList(),
+    val avgDailyExpense: Long = 0L,
+    val savingsRatePercent: Int? = null,
+    val budgetItems: List<BudgetProgressItem> = emptyList(),
+    val totalBudgetLimit: Long = 0L,
+    val totalBudgetSpent: Long = 0L,
+    val savingsGoals: List<SavingsGoalEntity> = emptyList(),
+    val totalGoalsSaved: Long = 0L,
+    val totalGoalsTarget: Long = 0L
+) {
+    val netCashflow: Long get() = monthlyIncome - monthlyExpense
+    val walletsById: Map<Long, WalletEntity> get() = wallets.associateBy { it.id }
+}
+
+private data class FilterState(
+    val monthKey: String,
+    val isBalanceHidden: Boolean,
+    val searchQuery: String,
+    val typeFilter: TransactionType?,
+    val walletFilterId: Long?
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class VlynciaViewModel(
+    private val repository: MoneyRepository
+) : ViewModel() {
+
+    private val _selectedMonthKey = MutableStateFlow(DateTimeHelper.currentMonthKey())
+    private val _isBalanceHidden = MutableStateFlow(false)
+    private val _searchQuery = MutableStateFlow("")
+    private val _selectedTypeFilter = MutableStateFlow<TransactionType?>(null)
+    private val _selectedWalletFilterId = MutableStateFlow<Long?>(null)
+
+    private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val snackbarMessages: SharedFlow<String> = _snackbarMessages.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.ensureStarterWallets()
+        }
+    }
+
+    private val filterState = combine(
+        _selectedMonthKey,
+        _isBalanceHidden,
+        _searchQuery,
+        _selectedTypeFilter,
+        _selectedWalletFilterId
+    ) { monthKey, hidden, query, typeFilter, walletId ->
+        FilterState(monthKey, hidden, query, typeFilter, walletId)
+    }
+
+    private val monthlyTransactionsFlow = _selectedMonthKey.flatMapLatest { monthKey ->
+        repository.observeTransactionsForMonth(monthKey)
+    }
+
+    private val monthlyBudgetsFlow = _selectedMonthKey.flatMapLatest { monthKey ->
+        repository.observeBudgetsForMonth(monthKey)
+    }
+
+    private val sixMonthTransactionsFlow = _selectedMonthKey.flatMapLatest { monthKey ->
+        val keys = DateTimeHelper.recentMonthKeysEndingAt(monthKey, 6)
+        repository.observeTransactionsForMonths(keys)
+    }
+
+    private val coreDataFlow = combine(
+        repository.wallets,
+        monthlyTransactionsFlow,
+        monthlyBudgetsFlow,
+        repository.savingsGoals,
+        sixMonthTransactionsFlow
+    ) { wallets, monthTxs, monthBudgets, goals, sixMonthTxs ->
+        CoreDataSnapshot(wallets, monthTxs, monthBudgets, goals, sixMonthTxs)
+    }
+
+    val uiState: StateFlow<VlynciaUiState> = combine(
+        filterState,
+        coreDataFlow
+    ) { filters, data ->
+        val totalBalance = data.wallets.sumOf { it.balance }
+        val monthlyIncome = data.monthTxs
+            .filter { it.transactionType == TransactionType.INCOME }
+            .sumOf { it.amount }
+        val monthlyExpense = data.monthTxs
+            .filter { it.transactionType == TransactionType.EXPENSE }
+            .sumOf { it.amount }
+
+        val queryLower = filters.searchQuery.trim().lowercase()
+        val filteredTxs = data.monthTxs.filter { tx ->
+            val matchesType = filters.typeFilter == null || tx.transactionType == filters.typeFilter
+            val matchesWallet = filters.walletFilterId == null ||
+                tx.walletId == filters.walletFilterId ||
+                tx.destinationWalletId == filters.walletFilterId
+            val matchesQuery = queryLower.isEmpty() ||
+                tx.note.lowercase().contains(queryLower) ||
+                CategoryCatalog.find(tx.categoryKey).label.lowercase().contains(queryLower)
+            matchesType && matchesWallet && matchesQuery
+        }
+
+        val grouped = filteredTxs
+            .groupBy { DateTimeHelper.dayGroupKey(it.timestamp) }
+            .entries
+            .sortedByDescending { it.key }
+            .map { (dayKey, items) ->
+                val dayNet = items.sumOf { tx ->
+                    when (tx.transactionType) {
+                        TransactionType.INCOME -> tx.amount
+                        TransactionType.EXPENSE -> -tx.amount
+                        TransactionType.TRANSFER -> 0L
+                    }
+                }
+                DayTransactionGroup(
+                    dayKey = dayKey,
+                    headerLabel = DateTimeHelper.formatDayHeader(items.first().timestamp),
+                    netAmount = dayNet,
+                    items = items
+                )
+            }
+
+        val expenseByCategory = data.monthTxs
+            .filter { it.transactionType == TransactionType.EXPENSE }
+            .groupBy { it.categoryKey }
+        val expenseBreakdown = expenseByCategory.entries
+            .map { (catKey, list) ->
+                val sum = list.sumOf { it.amount }
+                CategoryBreakdownItem(
+                    category = CategoryCatalog.find(catKey),
+                    amount = sum,
+                    percentage = if (monthlyExpense > 0L) (sum.toFloat() / monthlyExpense.toFloat()) else 0f,
+                    transactionCount = list.size
+                )
+            }
+            .sortedByDescending { it.amount }
+
+        val incomeByCategory = data.monthTxs
+            .filter { it.transactionType == TransactionType.INCOME }
+            .groupBy { it.categoryKey }
+        val incomeBreakdown = incomeByCategory.entries
+            .map { (catKey, list) ->
+                val sum = list.sumOf { it.amount }
+                CategoryBreakdownItem(
+                    category = CategoryCatalog.find(catKey),
+                    amount = sum,
+                    percentage = if (monthlyIncome > 0L) (sum.toFloat() / monthlyIncome.toFloat()) else 0f,
+                    transactionCount = list.size
+                )
+            }
+            .sortedByDescending { it.amount }
+
+        val sixMonthKeys = DateTimeHelper.recentMonthKeysEndingAt(filters.monthKey, 6)
+        val txsByMonth = data.sixMonthTxs.groupBy { it.monthKey }
+        val trend = sixMonthKeys.map { mKey ->
+            val list = txsByMonth[mKey].orEmpty()
+            MonthlyTrendPoint(
+                monthKey = mKey,
+                label = DateTimeHelper.formatMonthLabelOnly(mKey),
+                income = list.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount },
+                expense = list.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+            )
+        }
+
+        val daysElapsed = DateTimeHelper.daysElapsedInMonth(filters.monthKey)
+        val avgDaily = if (monthlyExpense > 0L) monthlyExpense / daysElapsed else 0L
+        val savingsRate = if (monthlyIncome > 0L) {
+            (((monthlyIncome - monthlyExpense).toDouble() / monthlyIncome.toDouble()) * 100.0).toInt()
+        } else null
+
+        val spentMap = expenseByCategory.mapValues { (_, list) -> list.sumOf { it.amount } }
+        val budgetItems = data.monthBudgets
+            .map { budget ->
+                BudgetProgressItem(
+                    budget = budget,
+                    category = CategoryCatalog.find(budget.categoryKey),
+                    spentAmount = spentMap[budget.categoryKey] ?: 0L
+                )
+            }
+            .sortedByDescending { it.rawRatio }
+
+        VlynciaUiState(
+            selectedMonthKey = filters.monthKey,
+            isBalanceHidden = filters.isBalanceHidden,
+            wallets = data.wallets,
+            totalBalance = totalBalance,
+            monthlyIncome = monthlyIncome,
+            monthlyExpense = monthlyExpense,
+            recentTransactions = data.monthTxs.take(5),
+            searchQuery = filters.searchQuery,
+            selectedTypeFilter = filters.typeFilter,
+            selectedWalletFilterId = filters.walletFilterId,
+            groupedFilteredTransactions = grouped,
+            expenseBreakdown = expenseBreakdown,
+            incomeBreakdown = incomeBreakdown,
+            sixMonthTrend = trend,
+            avgDailyExpense = avgDaily,
+            savingsRatePercent = savingsRate,
+            budgetItems = budgetItems,
+            totalBudgetLimit = budgetItems.sumOf { it.budget.limitAmount },
+            totalBudgetSpent = budgetItems.sumOf { it.spentAmount },
+            savingsGoals = data.goals,
+            totalGoalsSaved = data.goals.sumOf { it.currentAmount },
+            totalGoalsTarget = data.goals.sumOf { it.targetAmount }
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = VlynciaUiState()
+    )
+
+    fun shiftMonth(delta: Int) {
+        _selectedMonthKey.value = DateTimeHelper.shiftMonthKey(_selectedMonthKey.value, delta)
+    }
+
+    fun togglePrivacy() {
+        _isBalanceHidden.value = !_isBalanceHidden.value
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun selectTypeFilter(type: TransactionType?) {
+        _selectedTypeFilter.value = type
+    }
+
+    fun selectWalletFilter(walletId: Long?) {
+        _selectedWalletFilterId.value = walletId
+    }
+
+    fun saveTransaction(
+        existingId: Long,
+        type: TransactionType,
+        amount: Long,
+        categoryKey: String,
+        walletId: Long,
+        destinationWalletId: Long?,
+        note: String,
+        timestamp: Long
+    ) {
+        if (amount <= 0L) return
+        viewModelScope.launch {
+            val entity = TransactionEntity(
+                id = existingId,
+                type = type.name,
+                amount = amount,
+                categoryKey = if (type == TransactionType.TRANSFER) "transfer" else categoryKey,
+                walletId = walletId,
+                destinationWalletId = if (type == TransactionType.TRANSFER) destinationWalletId else null,
+                note = note.trim(),
+                timestamp = timestamp,
+                monthKey = DateTimeHelper.monthKeyFromMillis(timestamp)
+            )
+            if (existingId == 0L) {
+                repository.addTransaction(entity)
+                _snackbarMessages.tryEmit("Transaksi berhasil dicatat")
+            } else {
+                repository.updateTransaction(entity)
+                _snackbarMessages.tryEmit("Transaksi berhasil diperbarui")
+            }
+        }
+    }
+
+    fun deleteTransaction(transaction: TransactionEntity) {
+        viewModelScope.launch {
+            repository.deleteTransaction(transaction)
+            _snackbarMessages.tryEmit("Transaksi dihapus & saldo disesuaikan")
+        }
+    }
+
+    fun saveWallet(
+        existingId: Long,
+        name: String,
+        type: WalletType,
+        balance: Long,
+        accentHex: Long,
+        iconKey: String = type.defaultIconKey
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            repository.upsertWallet(
+                WalletEntity(
+                    id = existingId,
+                    name = trimmed,
+                    type = type.name,
+                    balance = balance,
+                    accentHex = accentHex,
+                    iconKey = iconKey.ifBlank { type.defaultIconKey }
+                )
+            )
+            _snackbarMessages.tryEmit(
+                if (existingId == 0L) "Dompet \"$trimmed\" ditambahkan" else "Dompet \"$trimmed\" diperbarui"
+            )
+        }
+    }
+
+    fun deleteWallet(wallet: WalletEntity) {
+        viewModelScope.launch {
+            val deleted = repository.deleteWallet(wallet.id)
+            if (deleted) {
+                if (_selectedWalletFilterId.value == wallet.id) {
+                    _selectedWalletFilterId.value = null
+                }
+                _snackbarMessages.tryEmit("Dompet \"${wallet.name}\" dihapus")
+            } else {
+                _snackbarMessages.tryEmit("Minimal harus ada 1 dompet aktif")
+            }
+        }
+    }
+
+    fun saveBudget(categoryKey: String, limitAmount: Long) {
+        if (limitAmount <= 0L) return
+        viewModelScope.launch {
+            repository.upsertBudget(
+                categoryKey = categoryKey,
+                monthKey = _selectedMonthKey.value,
+                limitAmount = limitAmount
+            )
+            _snackbarMessages.tryEmit("Anggaran ${CategoryCatalog.find(categoryKey).label} disimpan")
+        }
+    }
+
+    fun deleteBudget(budgetId: Long) {
+        viewModelScope.launch {
+            repository.deleteBudget(budgetId)
+            _snackbarMessages.tryEmit("Anggaran dihapus")
+        }
+    }
+
+    fun saveSavingsGoal(
+        existingId: Long,
+        name: String,
+        targetAmount: Long,
+        currentAmount: Long,
+        targetDateMillis: Long?,
+        iconKey: String,
+        accentHex: Long
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || targetAmount <= 0L) return
+        viewModelScope.launch {
+            repository.upsertSavingsGoal(
+                SavingsGoalEntity(
+                    id = existingId,
+                    name = trimmed,
+                    targetAmount = targetAmount,
+                    currentAmount = currentAmount.coerceAtLeast(0L),
+                    targetDateMillis = targetDateMillis,
+                    iconKey = iconKey,
+                    accentHex = accentHex
+                )
+            )
+            _snackbarMessages.tryEmit(
+                if (existingId == 0L) "Target tabungan \"$trimmed\" dibuat" else "Target tabungan diperbarui"
+            )
+        }
+    }
+
+    fun deleteSavingsGoal(goal: SavingsGoalEntity) {
+        viewModelScope.launch {
+            repository.deleteSavingsGoal(goal.id)
+            _snackbarMessages.tryEmit("Target \"${goal.name}\" dihapus")
+        }
+    }
+
+    fun depositToGoal(goal: SavingsGoalEntity, amount: Long, sourceWalletId: Long?) {
+        if (amount <= 0L) return
+        viewModelScope.launch {
+            repository.depositToGoal(goal.id, amount, sourceWalletId)
+            _snackbarMessages.tryEmit("Berhasil setor ke target \"${goal.name}\"")
+        }
+    }
+
+    private data class CoreDataSnapshot(
+        val wallets: List<WalletEntity>,
+        val monthTxs: List<TransactionEntity>,
+        val monthBudgets: List<BudgetEntity>,
+        val goals: List<SavingsGoalEntity>,
+        val sixMonthTxs: List<TransactionEntity>
+    )
+
+    companion object {
+        fun factory(repository: MoneyRepository): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return VlynciaViewModel(repository) as T
+                }
+            }
+    }
+}

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vlyncia Money Tracker</string>
+    <string name="brand_short">Vlyncia</string>
+    <string name="brand_tagline">Kendali Finansial Pribadi</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_transactions">Transaksi</string>
+    <string name="nav_analytics">Statistik</string>
+    <string name="nav_plan">Rencana</string>
+
+    <!-- Common Actions -->
+    <string name="action_add_transaction">Catat Transaksi</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_edit">Ubah</string>
+    <string name="action_see_all">Lihat Semua</string>
+    <string name="action_add_wallet">Tambah Dompet</string>
+    <string name="action_manage_wallets">Kelola Dompet</string>
+    <string name="action_prev_month">Bulan sebelumnya</string>
+    <string name="action_next_month">Bulan berikutnya</string>
+    <string name="action_toggle_privacy">Sembunyikan atau tampilkan saldo</string>
+    <string name="cd_vlyncia_avatar">Ikon profil Vlyncia Money Tracker</string>
+
+    <!-- Dashboard -->
+    <string name="label_total_balance">Total Saldo Bersih</string>
+    <string name="label_income">Pemasukan</string>
+    <string name="label_expense">Pengeluaran</string>
+    <string name="label_transfer">Transfer</string>
+    <string name="label_net_cashflow">Arus Kas Bersih</string>
+    <string name="label_wallets">Dompet Saya</string>
+    <string name="label_recent_transactions">Transaksi Terbaru</string>
+    <string name="label_monthly_budget">Anggaran Bulan Ini</string>
+    <string name="empty_transactions_title">Belum ada transaksi bulan ini</string>
+    <string name="empty_transactions_desc">Ketuk tombol + untuk mencatat pemasukan, pengeluaran, atau transfer pertama Anda.</string>
+
+    <!-- Transactions -->
+    <string name="search_transactions_hint">Cari catatan atau kategori…</string>
+    <string name="filter_all">Semua</string>
+    <string name="label_today">Hari Ini</string>
+    <string name="label_yesterday">Kemarin</string>
+    <string name="label_amount_idr">Nominal (Rp)</string>
+    <string name="label_select_wallet">Pilih Dompet</string>
+    <string name="label_source_wallet">Dompet Asal</string>
+    <string name="label_destination_wallet">Dompet Tujuan</string>
+    <string name="label_select_category">Pilih Kategori</string>
+    <string name="label_note_optional">Catatan (opsional)</string>
+    <string name="hint_note">Mis. Kopi pagi, bayar listrik…</string>
+    <string name="label_date">Tanggal</string>
+    <string name="title_new_transaction">Catat Transaksi Baru</string>
+    <string name="title_edit_transaction">Ubah Transaksi</string>
+
+    <!-- Analytics -->
+    <string name="analytics_title">Analisis Keuangan</string>
+    <string name="analytics_category_breakdown">Distribusi Kategori</string>
+    <string name="analytics_cashflow_trend">Tren Arus Kas 6 Bulan</string>
+    <string name="analytics_avg_daily">Rata-rata Harian</string>
+    <string name="analytics_top_category">Kategori Terbesar</string>
+    <string name="analytics_savings_rate">Rasio Tabungan</string>
+    <string name="empty_analytics_title">Data grafik belum tersedia</string>
+    <string name="empty_analytics_desc">Mulai catat transaksi bulan ini untuk melihat distribusi kategori dan tren arus kas.</string>
+
+    <!-- Budgets & Savings Goals -->
+    <string name="tab_budgets">Anggaran</string>
+    <string name="tab_goals">Target Tabungan</string>
+    <string name="action_set_budget">Atur Anggaran</string>
+    <string name="action_add_goal">Buat Target</string>
+    <string name="action_deposit_goal">Setor</string>
+    <string name="label_budget_remaining">Sisa Anggaran</string>
+    <string name="label_budget_over">Melebihi batas</string>
+    <string name="label_budget_warning">Hampir habis</string>
+    <string name="label_budget_safe">Terkendali</string>
+    <string name="label_goal_achieved">Tercapai!</string>
+    <string name="empty_budgets_title">Belum ada anggaran bulan ini</string>
+    <string name="empty_budgets_desc">Tetapkan batas pengeluaran per kategori agar keuangan tetap terkendali.</string>
+    <string name="empty_goals_title">Belum ada target tabungan</string>
+    <string name="empty_goals_desc">Buat target seperti Dana Darurat, Gadget, atau Liburan dan pantau progresnya.</string>
+</resources>
