@@ -7,9 +7,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,8 +35,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -44,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,32 +59,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.VlynciaDatabase
 import com.example.data.model.TransactionEntity
+import com.example.data.model.TransactionType
 import com.example.data.model.WalletEntity
 import com.example.data.repository.MoneyRepository
 import com.example.ui.VlynciaViewModel
+import com.example.ui.components.brutalShadow
 import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.ManageWalletsSheet
 import com.example.ui.screens.PlanScreen
 import com.example.ui.screens.TransactionEditorSheet
 import com.example.ui.screens.TransactionsScreen
-import com.example.ui.screens.WalletEditorDialog
-import com.example.ui.theme.CrimsonContainer
-import com.example.ui.theme.CrimsonGlow
+import com.example.ui.screens.WalletEditorSheet
+import com.example.ui.theme.BrutalCanvas
+import com.example.ui.theme.BrutalInk
+import com.example.ui.theme.BrutalWhite
+import com.example.ui.theme.BrutalYellow
 import com.example.ui.theme.CrimsonPrimary
-import com.example.ui.theme.ElevatedSlate
 import com.example.ui.theme.MutedSilver
-import com.example.ui.theme.ObsidianVoid
-import com.example.ui.theme.SilverInk
-import com.example.ui.theme.VelvetSurface
 import com.example.ui.theme.VlynciaTheme
 
 enum class AppDestination(
@@ -98,8 +105,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         )
 
         val database = VlynciaDatabase.getInstance(applicationContext)
@@ -124,10 +131,17 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
 
     var showTransactionSheet by remember { mutableStateOf(false) }
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
+    var defaultNewTxType by remember { mutableStateOf(TransactionType.EXPENSE) }
 
     var showManageWalletsSheet by remember { mutableStateOf(false) }
-    var showWalletDialog by remember { mutableStateOf(false) }
+    var showWalletEditorSheet by remember { mutableStateOf(false) }
     var editingWallet by remember { mutableStateOf<WalletEntity?>(null) }
+
+    val openNewTransaction: (TransactionType) -> Unit = { type ->
+        editingTransaction = null
+        defaultNewTxType = type
+        showTransactionSheet = true
+    }
 
     LaunchedEffect(Unit) {
         viewModel.snackbarMessages.collect { message ->
@@ -138,76 +152,92 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianVoid)
+            .background(BrutalCanvas)
     ) {
         val useNavRail = maxWidth >= 600.dp
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = ObsidianVoid,
+            containerColor = BrutalCanvas,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = {
                 SnackbarHost(hostState = snackbarHostState) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        containerColor = ElevatedSlate,
-                        contentColor = SilverInk,
-                        shape = RoundedCornerShape(14.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = BrutalInk,
+                        border = BorderStroke(2.dp, BrutalInk),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Snackbar(
+                            snackbarData = data,
+                            containerColor = BrutalInk,
+                            contentColor = BrutalYellow,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
                 }
             },
             floatingActionButton = {
-                FloatingActionButton(
-                    onClick = {
-                        editingTransaction = null
-                        showTransactionSheet = true
-                    },
-                    containerColor = CrimsonPrimary,
-                    contentColor = SilverInk,
-                    shape = RoundedCornerShape(18.dp),
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp),
-                    modifier = Modifier.testTag("fab_add_transaction")
+                val fabShape = RoundedCornerShape(16.dp)
+                Box(
+                    modifier = Modifier
+                        .brutalShadow(cornerRadius = 16.dp, shadowOffset = 4.dp)
+                        .size(56.dp)
+                        .clip(fabShape)
+                        .background(CrimsonPrimary)
+                        .border(2.dp, BrutalInk, fabShape)
+                        .clickable { openNewTransaction(TransactionType.EXPENSE) }
+                        .testTag("fab_add_transaction"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.action_add_transaction)
+                        contentDescription = stringResource(R.string.action_add_transaction),
+                        tint = BrutalWhite,
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             },
             bottomBar = {
                 if (!useNavRail) {
-                    NavigationBar(
-                        containerColor = VelvetSurface,
-                        contentColor = SilverInk,
-                        tonalElevation = 0.dp,
-                        windowInsets = WindowInsets.navigationBars
-                    ) {
-                        AppDestination.entries.forEach { dest ->
-                            val selected = currentDestination == dest
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { currentDestination = dest },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(dest.labelRes),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CrimsonGlow,
-                                    selectedTextColor = CrimsonGlow,
-                                    indicatorColor = CrimsonContainer,
-                                    unselectedIconColor = MutedSilver,
-                                    unselectedTextColor = MutedSilver
-                                ),
-                                modifier = Modifier.testTag("nav_${dest.route}")
-                            )
+                    Column {
+                        HorizontalDivider(color = BrutalInk, thickness = 2.dp)
+                        NavigationBar(
+                            containerColor = BrutalWhite,
+                            contentColor = BrutalInk,
+                            tonalElevation = 0.dp,
+                            windowInsets = WindowInsets.navigationBars
+                        ) {
+                            AppDestination.entries.forEach { dest ->
+                                val selected = currentDestination == dest
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { currentDestination = dest },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = stringResource(dest.labelRes)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = stringResource(dest.labelRes),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
+                                            ),
+                                            maxLines = 1
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = BrutalInk,
+                                        selectedTextColor = BrutalInk,
+                                        indicatorColor = BrutalYellow,
+                                        unselectedIconColor = MutedSilver,
+                                        unselectedTextColor = MutedSilver
+                                    ),
+                                    modifier = Modifier.testTag("nav_${dest.route}")
+                                )
+                            }
                         }
                     }
                 }
@@ -220,8 +250,8 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
             ) {
                 if (useNavRail) {
                     NavigationRail(
-                        containerColor = VelvetSurface,
-                        contentColor = SilverInk,
+                        containerColor = BrutalWhite,
+                        contentColor = BrutalInk,
                         modifier = Modifier.fillMaxHeight()
                     ) {
                         Spacer(Modifier.weight(0.2f))
@@ -239,13 +269,15 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                 label = {
                                     Text(
                                         text = stringResource(dest.labelRes),
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        )
                                     )
                                 },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = CrimsonGlow,
-                                    selectedTextColor = CrimsonGlow,
-                                    indicatorColor = CrimsonContainer,
+                                    selectedIconColor = BrutalInk,
+                                    selectedTextColor = BrutalInk,
+                                    indicatorColor = BrutalYellow,
                                     unselectedIconColor = MutedSilver,
                                     unselectedTextColor = MutedSilver
                                 ),
@@ -273,10 +305,7 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                 onPreviousMonth = { viewModel.shiftMonth(-1) },
                                 onNextMonth = { viewModel.shiftMonth(1) },
                                 onTogglePrivacy = viewModel::togglePrivacy,
-                                onAddTransactionClick = {
-                                    editingTransaction = null
-                                    showTransactionSheet = true
-                                },
+                                onQuickAddClick = openNewTransaction,
                                 onTransactionClick = { tx ->
                                     editingTransaction = tx
                                     showTransactionSheet = true
@@ -286,11 +315,11 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                 },
                                 onWalletClick = { wallet ->
                                     editingWallet = wallet
-                                    showWalletDialog = true
+                                    showWalletEditorSheet = true
                                 },
                                 onAddWalletClick = {
                                     editingWallet = null
-                                    showWalletDialog = true
+                                    showWalletEditorSheet = true
                                 },
                                 onManageWalletsClick = {
                                     showManageWalletsSheet = true
@@ -317,10 +346,7 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                     editingTransaction = tx
                                     showTransactionSheet = true
                                 },
-                                onAddTransactionClick = {
-                                    editingTransaction = null
-                                    showTransactionSheet = true
-                                }
+                                onAddTransactionClick = { openNewTransaction(TransactionType.EXPENSE) }
                             )
 
                             AppDestination.ANALYTICS -> AnalyticsScreen(
@@ -328,10 +354,12 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                 onBackToHome = { currentDestination = AppDestination.HOME },
                                 onPreviousMonth = { viewModel.shiftMonth(-1) },
                                 onNextMonth = { viewModel.shiftMonth(1) },
-                                onAddTransactionClick = {
-                                    editingTransaction = null
-                                    showTransactionSheet = true
-                                }
+                                onPreviousAnalyticsYear = { viewModel.shiftAnalyticsYear(-1) },
+                                onNextAnalyticsYear = { viewModel.shiftAnalyticsYear(1) },
+                                onSelectAnalyticsYear = viewModel::selectAnalyticsYear,
+                                onToggleComparisonYear = viewModel::toggleComparisonYear,
+                                onSetComparisonYears = viewModel::setComparisonYears,
+                                onAddTransactionClick = { openNewTransaction(TransactionType.EXPENSE) }
                             )
 
                             AppDestination.PLAN -> PlanScreen(
@@ -343,7 +371,7 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                 onNextMonth = { viewModel.shiftMonth(1) },
                                 onSaveBudget = viewModel::saveBudget,
                                 onDeleteBudget = viewModel::deleteBudget,
-                                onSaveGoal = { id, name, target, current, iconKey, accentHex ->
+                                onSaveGoal = { id, name, target, current, iconKey, accentHex, photoUri ->
                                     viewModel.saveSavingsGoal(
                                         existingId = id,
                                         name = name,
@@ -351,9 +379,11 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                         currentAmount = current,
                                         targetDateMillis = null,
                                         iconKey = iconKey,
-                                        accentHex = accentHex
+                                        accentHex = accentHex,
+                                        photoUri = photoUri
                                     )
                                 },
+                                onUpdateGoalPhoto = viewModel::updateGoalPhoto,
                                 onDeleteGoal = viewModel::deleteSavingsGoal,
                                 onDepositGoal = viewModel::depositToGoal
                             )
@@ -368,8 +398,9 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
         TransactionEditorSheet(
             wallets = state.wallets,
             initialTransaction = editingTransaction,
+            defaultType = defaultNewTxType,
             onDismiss = { showTransactionSheet = false },
-            onSave = { existingId, type, amount, categoryKey, walletId, destWalletId, note, ts ->
+            onSave = { existingId, type, amount, categoryKey, walletId, destWalletId, recipientProvider, recipientAccountNumber, recipientName, note, ts ->
                 viewModel.saveTransaction(
                     existingId = existingId,
                     type = type,
@@ -377,6 +408,9 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                     categoryKey = categoryKey,
                     walletId = walletId,
                     destinationWalletId = destWalletId,
+                    recipientProvider = recipientProvider,
+                    recipientAccountNumber = recipientAccountNumber,
+                    recipientName = recipientName,
                     note = note,
                     timestamp = ts
                 )
@@ -397,11 +431,11 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
             onDismiss = { showManageWalletsSheet = false },
             onAddWalletClick = {
                 editingWallet = null
-                showWalletDialog = true
+                showWalletEditorSheet = true
             },
             onEditWalletClick = { wallet ->
                 editingWallet = wallet
-                showWalletDialog = true
+                showWalletEditorSheet = true
             },
             onDeleteWalletClick = { wallet ->
                 viewModel.deleteWallet(wallet)
@@ -409,18 +443,26 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
         )
     }
 
-    if (showWalletDialog) {
-        WalletEditorDialog(
+    if (showWalletEditorSheet) {
+        WalletEditorSheet(
             initialWallet = editingWallet,
             canDelete = state.wallets.size > 1,
-            onDismiss = { showWalletDialog = false },
-            onSave = { id, name, type, balance, accentHex, iconKey ->
-                viewModel.saveWallet(id, name, type, balance, accentHex, iconKey)
-                showWalletDialog = false
+            onDismiss = { showWalletEditorSheet = false },
+            onSave = { id, name, type, balance, accentHex, iconKey, accountNumber ->
+                viewModel.saveWallet(
+                    existingId = id,
+                    name = name,
+                    type = type,
+                    balance = balance,
+                    accentHex = accentHex,
+                    iconKey = iconKey,
+                    accountNumber = accountNumber
+                )
+                showWalletEditorSheet = false
             },
             onDelete = { wallet ->
                 viewModel.deleteWallet(wallet)
-                showWalletDialog = false
+                showWalletEditorSheet = false
             }
         )
     }

@@ -56,9 +56,18 @@
     <string name="analytics_title">Analisis Keuangan</string>
     <string name="analytics_category_breakdown">Distribusi Kategori</string>
     <string name="analytics_cashflow_trend">Tren Arus Kas 6 Bulan</string>
+    <string name="analytics_monthly_trend_title">Tren Arus Kas Bulanan</string>
+    <string name="analytics_yearly_trend_title">Tren Tahunan (YoY)</string>
+    <string name="analytics_chart_bar">Batang</string>
+    <string name="analytics_chart_line">Garis</string>
     <string name="analytics_avg_daily">Rata-rata Harian</string>
+    <string name="analytics_avg_monthly_expense">Rata-rata / Bulan</string>
+    <string name="analytics_highest_expense_month">Pengeluaran Tertinggi</string>
+    <string name="analytics_net_savings">Tabungan Bersih</string>
     <string name="analytics_top_category">Kategori Terbesar</string>
     <string name="analytics_savings_rate">Rasio Tabungan</string>
+    <string name="action_prev_year">Tahun sebelumnya</string>
+    <string name="action_next_year">Tahun berikutnya</string>
     <string name="empty_analytics_title">Data grafik belum tersedia</string>
     <string name="empty_analytics_desc">Mulai catat transaksi bulan ini untuk melihat distribusi kategori dan tren arus kas.</string>
 

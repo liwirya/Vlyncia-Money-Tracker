@@ -3,48 +3,48 @@ package com.example.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val VlynciaDarkColorScheme = darkColorScheme(
+private val VlynciaBrutalistColorScheme = lightColorScheme(
     primary = CrimsonPrimary,
-    onPrimary = SilverInk,
-    primaryContainer = CrimsonContainer,
-    onPrimaryContainer = CrimsonOnContainer,
-    secondary = MoonlightSilver,
-    onSecondary = ObsidianVoid,
-    secondaryContainer = ElevatedSlateHigh,
-    onSecondaryContainer = SilverInk,
-    tertiary = EmeraldIncome,
-    onTertiary = ObsidianVoid,
+    onPrimary = BrutalWhite,
+    primaryContainer = BrutalYellow,
+    onPrimaryContainer = BrutalInk,
+    secondary = BrutalInk,
+    onSecondary = BrutalWhite,
+    secondaryContainer = BrutalSand,
+    onSecondaryContainer = BrutalInk,
+    tertiary = BrutalMintFill,
+    onTertiary = BrutalInk,
     tertiaryContainer = EmeraldContainer,
-    onTertiaryContainer = EmeraldIncome,
-    background = ObsidianVoid,
-    onBackground = SilverInk,
-    surface = VelvetSurface,
-    onSurface = SilverInk,
-    surfaceVariant = ElevatedSlate,
+    onTertiaryContainer = BrutalInk,
+    background = BrutalCanvas,
+    onBackground = BrutalInk,
+    surface = BrutalWhite,
+    onSurface = BrutalInk,
+    surfaceVariant = BrutalSand,
     onSurfaceVariant = MutedSilver,
-    surfaceContainerLowest = ObsidianVoid,
-    surfaceContainerLow = VelvetSurface,
-    surfaceContainer = ElevatedSlate,
-    surfaceContainerHigh = ElevatedSlateHigh,
-    surfaceContainerHighest = ElevatedSlateHigh,
-    outline = HairlineBorder,
-    outlineVariant = HairlineBorder,
+    surfaceContainerLowest = BrutalWhite,
+    surfaceContainerLow = BrutalCanvas,
+    surfaceContainer = BrutalSand,
+    surfaceContainerHigh = BrutalSandDark,
+    surfaceContainerHighest = BrutalSandDark,
+    outline = BrutalInk,
+    outlineVariant = BrutalInk,
     error = RoseExpense,
-    onError = SilverInk,
+    onError = BrutalWhite,
     errorContainer = RoseContainer,
-    onErrorContainer = CrimsonOnContainer
+    onErrorContainer = BrutalInk
 )
 
 val VlynciaShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(14.dp),
+    extraLarge = RoundedCornerShape(18.dp)
 )
 
 @Composable
@@ -52,7 +52,7 @@ fun VlynciaTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = VlynciaDarkColorScheme,
+        colorScheme = VlynciaBrutalistColorScheme,
         typography = VlynciaTypography,
         shapes = VlynciaShapes,
         content = content

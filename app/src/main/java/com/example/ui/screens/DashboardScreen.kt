@@ -10,9 +10,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,36 +24,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -61,36 +56,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.model.IconCatalog
+import com.example.data.model.IndonesianBankCatalog
 import com.example.data.model.TransactionEntity
+import com.example.data.model.TransactionType
 import com.example.data.model.WalletEntity
 import com.example.ui.VlynciaUiState
+import com.example.ui.components.BrutalProgressBar
+import com.example.ui.components.BrutalTokens
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.MonthSelectorPill
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.TransactionRowItem
 import com.example.ui.components.VlynciaSurfaceCard
 import com.example.ui.components.WalletIconBadge
-import com.example.ui.theme.AmberWarning
+import com.example.ui.components.brutalShadow
+import com.example.ui.theme.BrutalBlueFill
+import com.example.ui.theme.BrutalInk
+import com.example.ui.theme.BrutalMintFill
+import com.example.ui.theme.BrutalSand
+import com.example.ui.theme.BrutalWhite
+import com.example.ui.theme.BrutalYellow
 import com.example.ui.theme.CrimsonContainer
-import com.example.ui.theme.CrimsonDeep
-import com.example.ui.theme.CrimsonGlow
 import com.example.ui.theme.CrimsonPrimary
-import com.example.ui.theme.ElevatedSlate
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldIncome
-import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.MonoBodyStyle
 import com.example.ui.theme.MonoHeroStyle
 import com.example.ui.theme.MonoSmallStyle
 import com.example.ui.theme.MonoTitleStyle
-import com.example.ui.theme.MoonlightSilver
 import com.example.ui.theme.MutedSilver
-import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseExpense
-import com.example.ui.theme.SilverInk
-import com.example.ui.theme.VelvetSurface
 import com.example.util.CurrencyFormatter
 import com.example.util.DateTimeHelper
 
@@ -100,7 +96,7 @@ fun DashboardScreen(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onTogglePrivacy: () -> Unit,
-    onAddTransactionClick: () -> Unit,
+    onQuickAddClick: (TransactionType) -> Unit,
     onTransactionClick: (TransactionEntity) -> Unit,
     onSeeAllTransactionsClick: () -> Unit,
     onWalletClick: (WalletEntity) -> Unit,
@@ -112,65 +108,79 @@ fun DashboardScreen(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        // 1. Personal Brand Header + Month Switcher
+        // 1. Neo-Brutalist Brand Header + Month Switcher + Privacy Toggle
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .border(
-                                    width = 1.8.dp,
-                                    brush = Brush.linearGradient(
-                                        listOf(CrimsonGlow, MoonlightSilver.copy(alpha = 0.7f))
-                                    ),
-                                    shape = CircleShape
-                                )
-                                .padding(2.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.vlyncia_avatar),
-                                contentDescription = stringResource(R.string.cd_vlyncia_avatar),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = stringResource(R.string.brand_short),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = SilverInk
-                            )
-                            Text(
-                                text = stringResource(R.string.brand_tagline),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MutedSilver
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = onTogglePrivacy,
+                    val avatarShape = RoundedCornerShape(11.dp)
+                    Box(
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(CircleShape)
-                            .background(ElevatedSlate)
-                            .border(1.dp, HairlineBorder, CircleShape)
-                            .testTag("toggle_privacy_button")
+                            .brutalShadow(cornerRadius = 11.dp, shadowOffset = BrutalTokens.ShadowMedium)
+                            .size(40.dp)
+                            .clip(avatarShape)
+                            .border(BrutalTokens.BorderCard, BrutalInk, avatarShape)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.vlyncia_avatar),
+                            contentDescription = stringResource(R.string.cd_vlyncia_avatar),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = stringResource(R.string.brand_short).uppercase(),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.6.sp
+                            ),
+                            color = BrutalInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Money Tracker",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MutedSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MonthSelectorPill(
+                        monthKey = state.selectedMonthKey,
+                        onPreviousMonth = onPreviousMonth,
+                        onNextMonth = onNextMonth
+                    )
+                    val toggleShape = RoundedCornerShape(11.dp)
+                    Box(
+                        modifier = Modifier
+                            .brutalShadow(cornerRadius = 11.dp, shadowOffset = BrutalTokens.ShadowMedium)
+                            .size(40.dp)
+                            .clip(toggleShape)
+                            .background(BrutalWhite)
+                            .border(BrutalTokens.BorderCard, BrutalInk, toggleShape)
+                            .clickable(onClick = onTogglePrivacy)
+                            .testTag("toggle_privacy_button"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (state.isBalanceHidden) {
@@ -179,52 +189,66 @@ fun DashboardScreen(
                                 Icons.Rounded.Visibility
                             },
                             contentDescription = stringResource(R.string.action_toggle_privacy),
-                            tint = MoonlightSilver,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    MonthSelectorPill(
-                        monthKey = state.selectedMonthKey,
-                        onPreviousMonth = onPreviousMonth,
-                        onNextMonth = onNextMonth
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = ElevatedSlate,
-                        border = BorderStroke(1.dp, HairlineBorder)
-                    ) {
-                        Text(
-                            text = "IDR • Offline",
-                            style = MonoSmallStyle,
-                            color = MoonlightSilver,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            tint = BrutalInk,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
         }
 
-        // 2. Hero Net Balance Card with Atmospheric Crimson Glow
-        item {
-            HeroBalanceCard(
-                totalBalance = state.totalBalance,
-                monthlyIncome = state.monthlyIncome,
-                monthlyExpense = state.monthlyExpense,
-                monthLabel = DateTimeHelper.formatMonthFull(state.selectedMonthKey),
-                isHidden = state.isBalanceHidden
-            )
-        }
-
-        // 3. Multi-Wallet Horizontal Carousel
+        // 2. Hero Net Balance Card (Vivid Neo-Brutalist Butter Yellow) + Quick Actions
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HeroBalanceCard(
+                    totalBalance = state.totalBalance,
+                    monthlyIncome = state.monthlyIncome,
+                    monthlyExpense = state.monthlyExpense,
+                    monthLabel = DateTimeHelper.formatMonthFull(state.selectedMonthKey),
+                    isHidden = state.isBalanceHidden
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickActionTile(
+                        label = "Pengeluaran",
+                        icon = Icons.Rounded.ArrowUpward,
+                        tileBg = RoseContainer,
+                        badgeBg = CrimsonPrimary,
+                        iconTint = BrutalWhite,
+                        onClick = { onQuickAddClick(TransactionType.EXPENSE) },
+                        testTag = "quick_action_expense",
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        label = "Pemasukan",
+                        icon = Icons.Rounded.ArrowDownward,
+                        tileBg = EmeraldContainer,
+                        badgeBg = BrutalMintFill,
+                        iconTint = BrutalInk,
+                        onClick = { onQuickAddClick(TransactionType.INCOME) },
+                        testTag = "quick_action_income",
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        label = "Transfer",
+                        icon = Icons.Rounded.SwapHoriz,
+                        tileBg = BrutalBlueFill.copy(alpha = 0.32f),
+                        badgeBg = BrutalBlueFill,
+                        iconTint = BrutalInk,
+                        onClick = { onQuickAddClick(TransactionType.TRANSFER) },
+                        testTag = "quick_action_transfer",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 3. Multi-Wallet Uniform Carousel
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionHeaderRow(
                     title = stringResource(R.string.label_wallets),
                     actionLabel = stringResource(R.string.action_manage_wallets),
@@ -232,7 +256,7 @@ fun DashboardScreen(
                     actionTestTag = "manage_wallets_button"
                 )
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(end = 4.dp)
                 ) {
                     items(state.wallets, key = { it.id }) { wallet ->
@@ -249,18 +273,22 @@ fun DashboardScreen(
             }
         }
 
-        // 4. Budget & Savings Goal Quick Overview Strip
+        // 4. Equal-Height Budget & Savings Goal Overview Row
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 BudgetQuickCard(
                     spent = state.totalBudgetSpent,
                     limit = state.totalBudgetLimit,
                     isHidden = state.isBalanceHidden,
                     onClick = onOpenBudgetsClick,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 GoalsQuickCard(
                     saved = state.totalGoalsSaved,
@@ -268,14 +296,16 @@ fun DashboardScreen(
                     goalCount = state.savingsGoals.size,
                     isHidden = state.isBalanceHidden,
                     onClick = onOpenGoalsClick,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
             }
         }
 
-        // 5. Recent Transactions Section
+        // 5. Recent Activity Feed
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionHeaderRow(
                     title = stringResource(R.string.label_recent_transactions),
                     actionLabel = if (state.recentTransactions.isNotEmpty()) {
@@ -291,7 +321,7 @@ fun DashboardScreen(
                         title = stringResource(R.string.empty_transactions_title),
                         description = stringResource(R.string.empty_transactions_desc),
                         ctaLabel = stringResource(R.string.action_add_transaction),
-                        onCtaClick = onAddTransactionClick,
+                        onCtaClick = { onQuickAddClick(TransactionType.EXPENSE) },
                         ctaTestTag = "empty_add_transaction_button"
                     )
                 } else {
@@ -306,9 +336,9 @@ fun DashboardScreen(
                             )
                             if (index < state.recentTransactions.lastIndex) {
                                 HorizontalDivider(
-                                    color = HairlineBorder.copy(alpha = 0.65f),
-                                    thickness = 0.75.dp,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                    color = BrutalInk.copy(alpha = 0.2f),
+                                    thickness = 1.5.dp,
+                                    modifier = Modifier.padding(horizontal = 14.dp)
                                 )
                             }
                         }
@@ -328,50 +358,20 @@ private fun HeroBalanceCard(
     isHidden: Boolean
 ) {
     val net = monthlyIncome - monthlyExpense
-    val shape = RoundedCornerShape(24.dp)
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF231119),
-                        Color(0xFF17131E),
-                        Color(0xFF131118)
-                    )
-                )
-            )
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            CrimsonPrimary.copy(alpha = 0.36f),
-                            CrimsonDeep.copy(alpha = 0.14f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.92f, size.height * 0.12f),
-                        radius = size.width * 0.65f
-                    ),
-                    radius = size.width * 0.65f,
-                    center = Offset(size.width * 0.92f, size.height * 0.12f)
-                )
-            }
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        CrimsonGlow.copy(alpha = 0.5f),
-                        HairlineBorder,
-                        MoonlightSilver.copy(alpha = 0.18f)
-                    )
-                ),
-                shape = shape
-            )
-            .padding(20.dp)
+    VlynciaSurfaceCard(
+        containerColor = BrutalYellow,
+        borderWidth = BrutalTokens.BorderCard,
+        shadowOffset = BrutalTokens.ShadowCard,
+        cornerRadius = 16.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -379,62 +379,77 @@ private fun HeroBalanceCard(
             ) {
                 Text(
                     text = stringResource(R.string.label_total_balance).uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp),
-                    color = MoonlightSilver
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp
+                    ),
+                    color = BrutalInk,
+                    maxLines = 1
                 )
-                val netColor = if (net >= 0L) EmeraldIncome else RoseExpense
+                val pillBg = if (net >= 0L) BrutalMintFill else CrimsonPrimary
+                val pillFg = if (net >= 0L) BrutalInk else BrutalWhite
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = netColor.copy(alpha = 0.15f),
-                    border = BorderStroke(0.75.dp, netColor.copy(alpha = 0.35f))
+                    shape = RoundedCornerShape(8.dp),
+                    color = pillBg,
+                    border = BorderStroke(1.75.dp, BrutalInk)
                 ) {
+                    val deltaText = when {
+                        isHidden -> "••••"
+                        net > 0L -> "+${CurrencyFormatter.formatCompactRupiah(net)}"
+                        else -> CurrencyFormatter.formatCompactRupiah(net)
+                    }
                     Text(
-                        text = if (isHidden) "••••" else CurrencyFormatter.formatRupiah(
-                            amount = net,
-                            hidden = false,
-                            showPlusSign = true
-                        ),
-                        style = MonoSmallStyle,
-                        color = netColor,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        text = deltaText,
+                        style = MonoSmallStyle.copy(fontWeight = FontWeight.Bold),
+                        color = pillFg,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = CurrencyFormatter.formatRupiah(totalBalance, hidden = isHidden),
-                    style = MonoHeroStyle,
-                    color = SilverInk,
+                    style = MonoHeroStyle.copy(fontSize = 31.sp, fontWeight = FontWeight.ExtraBold),
+                    color = BrutalInk,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("hero_total_balance")
                 )
                 Text(
-                    text = "Ringkasan arus kas $monthLabel",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MutedSilver
+                    text = "Arus kas $monthLabel",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = BrutalInk.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
+            HorizontalDivider(color = BrutalInk, thickness = 2.dp)
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                HeroFlowPill(
+                HeroCashflowMiniBox(
                     label = stringResource(R.string.label_income),
                     amount = CurrencyFormatter.formatRupiah(monthlyIncome, hidden = isHidden),
-                    accentColor = EmeraldIncome,
-                    badgeBg = EmeraldContainer,
+                    badgeColor = BrutalMintFill,
+                    amountColor = EmeraldIncome,
                     icon = Icons.Rounded.ArrowDownward,
                     modifier = Modifier.weight(1f)
                 )
-                HeroFlowPill(
+                HeroCashflowMiniBox(
                     label = stringResource(R.string.label_expense),
                     amount = CurrencyFormatter.formatRupiah(monthlyExpense, hidden = isHidden),
-                    accentColor = RoseExpense,
-                    badgeBg = RoseContainer,
+                    badgeColor = CrimsonPrimary,
+                    amountColor = RoseExpense,
                     icon = Icons.Rounded.ArrowUpward,
+                    iconTint = BrutalWhite,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -443,53 +458,110 @@ private fun HeroBalanceCard(
 }
 
 @Composable
-private fun HeroFlowPill(
+private fun HeroCashflowMiniBox(
     label: String,
     amount: String,
-    accentColor: Color,
-    badgeBg: Color,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    badgeColor: Color,
+    amountColor: Color,
+    icon: ImageVector,
+    iconTint: Color = BrutalInk,
     modifier: Modifier = Modifier
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = ObsidianVoid.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, HairlineBorder.copy(alpha = 0.7f))
+        shape = RoundedCornerShape(10.dp),
+        color = BrutalWhite,
+        border = BorderStroke(BrutalTokens.BorderControl, BrutalInk)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(badgeColor)
+                        .border(1.25.dp, BrutalInk, RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = iconTint,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MutedSilver,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = amount,
+                style = MonoBodyStyle.copy(fontWeight = FontWeight.Bold),
+                color = amountColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickActionTile(
+    label: String,
+    icon: ImageVector,
+    tileBg: Color,
+    badgeBg: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    VlynciaSurfaceCard(
+        onClick = onClick,
+        containerColor = tileBg,
+        shadowOffset = 3.dp,
+        cornerRadius = 12.dp,
+        modifier = modifier.testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 11.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(CircleShape)
-                    .background(badgeBg),
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(badgeBg)
+                    .border(1.75.dp, BrutalInk, RoundedCornerShape(9.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = accentColor,
-                    modifier = Modifier.size(16.dp)
+                    tint = iconTint,
+                    modifier = Modifier.size(17.dp)
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MutedSilver
-                )
-                Text(
-                    text = amount,
-                    style = MonoBodyStyle,
-                    color = SilverInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = BrutalInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -501,57 +573,81 @@ private fun WalletCarouselCard(
     onClick: () -> Unit
 ) {
     val accent = Color(wallet.accentHex)
+    val typeBadge = when (wallet.walletType) {
+        com.example.data.model.WalletType.BANK -> "Bank"
+        com.example.data.model.WalletType.EWALLET -> "E-Wallet"
+        com.example.data.model.WalletType.CASH -> "Tunai"
+    }
+
     VlynciaSurfaceCard(
         onClick = onClick,
-        containerColor = VelvetSurface,
-        borderColor = accent.copy(alpha = 0.35f),
+        containerColor = BrutalWhite,
+        shadowOffset = 4.dp,
+        cornerRadius = 14.dp,
         modifier = Modifier
-            .width(174.dp)
+            .width(172.dp)
+            .height(132.dp)
             .testTag("wallet_card_${wallet.id}")
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accent.copy(alpha = 0.18f), Color.Transparent),
-                            center = Offset(size.width, 0f),
-                            radius = size.width * 0.85f
-                        ),
-                        radius = size.width * 0.85f,
-                        center = Offset(size.width, 0f)
-                    )
-                }
-                .padding(14.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Bold Neo-Brutalist color accent header bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .background(accent)
+            )
+            HorizontalDivider(color = BrutalInk, thickness = BrutalTokens.BorderControl)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    WalletIconBadge(wallet = wallet, size = 38.dp)
-                    Text(
-                        text = wallet.walletType.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MutedSilver,
-                        maxLines = 1
-                    )
+                    WalletIconBadge(wallet = wallet, size = 34.dp)
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = BrutalSand,
+                        border = BorderStroke(1.25.dp, BrutalInk)
+                    ) {
+                        Text(
+                            text = typeBadge,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = BrutalInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         text = wallet.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = SilverInk,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = BrutalInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (wallet.accountNumber.isNotBlank()) {
+                        Text(
+                            text = wallet.accountNumber,
+                            style = MonoSmallStyle,
+                            color = MutedSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = CurrencyFormatter.formatRupiah(wallet.balance, hidden = isHidden),
-                        style = MonoBodyStyle,
-                        color = if (wallet.balance < 0L) RoseExpense else MoonlightSilver,
+                        style = MonoBodyStyle.copy(fontWeight = FontWeight.Bold),
+                        color = if (wallet.balance < 0L) RoseExpense else BrutalInk,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -562,14 +658,14 @@ private fun WalletCarouselCard(
 
 @Composable
 private fun AddWalletCard(onClick: () -> Unit) {
-    Surface(
+    VlynciaSurfaceCard(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = ElevatedSlate.copy(alpha = 0.65f),
-        border = BorderStroke(1.dp, HairlineBorder),
+        containerColor = BrutalSand,
+        shadowOffset = 4.dp,
+        cornerRadius = 14.dp,
         modifier = Modifier
-            .width(126.dp)
-            .height(118.dp)
+            .width(114.dp)
+            .height(130.dp)
             .testTag("add_wallet_carousel_button")
     ) {
         Column(
@@ -581,23 +677,25 @@ private fun AddWalletCard(onClick: () -> Unit) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(CrimsonContainer),
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(BrutalYellow)
+                    .border(2.dp, BrutalInk, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = stringResource(R.string.action_add_wallet),
-                    tint = CrimsonGlow,
-                    modifier = Modifier.size(20.dp)
+                    tint = BrutalInk,
+                    modifier = Modifier.size(22.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Dompet",
-                style = MaterialTheme.typography.labelLarge,
-                color = MoonlightSilver
+                text = "Tambah",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = BrutalInk,
+                maxLines = 1
             )
         }
     }
@@ -618,51 +716,62 @@ private fun BudgetQuickCard(
         label = "budget_quick_progress"
     )
     val barColor = when {
-        rawRatio > 1f -> RoseExpense
-        rawRatio >= 0.8f -> AmberWarning
-        else -> CrimsonGlow
+        rawRatio > 1f -> CrimsonPrimary
+        rawRatio >= 0.8f -> BrutalYellow
+        else -> BrutalMintFill
     }
 
     VlynciaSurfaceCard(
         onClick = onClick,
+        containerColor = BrutalWhite,
         modifier = modifier.testTag("quick_budget_card")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.PieChart,
-                    contentDescription = null,
-                    tint = CrimsonGlow,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(CrimsonContainer)
+                        .border(1.5.dp, BrutalInk, RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PieChart,
+                        contentDescription = null,
+                        tint = BrutalInk,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
                 Text(
                     text = "Anggaran",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = SilverInk
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = BrutalInk,
+                    maxLines = 1
                 )
             }
+
             if (limit > 0L) {
                 Text(
                     text = "${(rawRatio * 100).toInt()}% terpakai",
-                    style = MonoTitleStyle.copy(fontSize = 15.sp),
-                    color = barColor
+                    style = MonoTitleStyle.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                    color = if (rawRatio > 1f) RoseExpense else BrutalInk,
+                    maxLines = 1
                 )
-                LinearProgressIndicator(
-                    progress = { animatedProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(999.dp)),
-                    color = barColor,
-                    trackColor = ElevatedSlate,
-                    strokeCap = StrokeCap.Round
+                BrutalProgressBar(
+                    progress = animatedProgress,
+                    fillColor = barColor,
+                    height = 10.dp
                 )
+                Spacer(Modifier.weight(1f))
                 Text(
                     text = if (isHidden) "Rp ••• / Rp •••" else "${CurrencyFormatter.formatCompactRupiah(spent)} / ${CurrencyFormatter.formatCompactRupiah(limit)}",
                     style = MonoSmallStyle,
@@ -673,14 +782,17 @@ private fun BudgetQuickCard(
             } else {
                 Text(
                     text = "Belum diatur",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MutedSilver
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = BrutalInk,
+                    maxLines = 1
                 )
+                Spacer(Modifier.weight(1f))
                 Text(
-                    text = "Ketuk untuk pasang batas bulanan",
+                    text = "Pasang batas belanja bulanan",
                     style = MaterialTheme.typography.bodySmall,
                     color = MutedSilver,
-                    maxLines = 2
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -705,46 +817,56 @@ private fun GoalsQuickCard(
 
     VlynciaSurfaceCard(
         onClick = onClick,
+        containerColor = BrutalWhite,
         modifier = modifier.testTag("quick_goals_card")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Flag,
-                    contentDescription = null,
-                    tint = EmeraldIncome,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(BrutalMintFill)
+                        .border(1.5.dp, BrutalInk, RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Flag,
+                        contentDescription = null,
+                        tint = BrutalInk,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
                 Text(
                     text = "Tabungan",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = SilverInk
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = BrutalInk,
+                    maxLines = 1
                 )
             }
+
             if (goalCount > 0 && target > 0L) {
                 Text(
                     text = "${(rawRatio * 100).toInt()}% • $goalCount target",
-                    style = MonoTitleStyle.copy(fontSize = 15.sp),
+                    style = MonoTitleStyle.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
                     color = EmeraldIncome,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                LinearProgressIndicator(
-                    progress = { animatedProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(999.dp)),
-                    color = EmeraldIncome,
-                    trackColor = ElevatedSlate,
-                    strokeCap = StrokeCap.Round
+                BrutalProgressBar(
+                    progress = animatedProgress,
+                    fillColor = BrutalMintFill,
+                    height = 10.dp
                 )
+                Spacer(Modifier.weight(1f))
                 Text(
                     text = if (isHidden) "Rp •••" else CurrencyFormatter.formatCompactRupiah(saved),
                     style = MonoSmallStyle,
@@ -755,14 +877,17 @@ private fun GoalsQuickCard(
             } else {
                 Text(
                     text = "0 Target",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MutedSilver
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = BrutalInk,
+                    maxLines = 1
                 )
+                Spacer(Modifier.weight(1f))
                 Text(
-                    text = "Buat target dana darurat atau impian",
+                    text = "Tambah target + foto impian",
                     style = MaterialTheme.typography.bodySmall,
                     color = MutedSilver,
-                    maxLines = 2
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

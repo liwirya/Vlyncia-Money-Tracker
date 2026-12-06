@@ -49,6 +49,7 @@ data class WalletEntity(
     val balance: Long = 0L,
     val accentHex: Long = 0xFFDC2645,
     val iconKey: String = "wallet_cash",
+    val accountNumber: String = "",
     val createdAt: Long = System.currentTimeMillis()
 ) {
     val walletType: WalletType
@@ -70,6 +71,9 @@ data class TransactionEntity(
     val categoryKey: String,
     val walletId: Long,
     val destinationWalletId: Long? = null,
+    val recipientProvider: String = "",
+    val recipientAccountNumber: String = "",
+    val recipientName: String = "",
     val note: String = "",
     val timestamp: Long = System.currentTimeMillis(),
     val monthKey: String // YYYY-MM
@@ -97,7 +101,8 @@ data class SavingsGoalEntity(
     val currentAmount: Long = 0L,
     val targetDateMillis: Long? = null,
     val iconKey: String = "goal_savings",
-    val accentHex: Long = 0xFFDC2645,
+    val accentHex: Long = 0xFFFF3B5C,
+    val photoUri: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 

@@ -23,11 +23,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -56,33 +58,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.CategoryCatalog
-import com.example.data.model.IconCatalog
+import com.example.data.model.IndonesianBank
+import com.example.data.model.IndonesianBankCatalog
+import com.example.data.model.IndonesianEWallet
+import com.example.data.model.IndonesianEWalletCatalog
 import com.example.data.model.TransactionEntity
 import com.example.data.model.TransactionType
 import com.example.data.model.WalletEntity
+import com.example.data.model.WalletType
+import com.example.ui.components.BankLogoBadge
+import com.example.ui.components.BrutalActionButton
+import com.example.ui.components.BrutalTokens
+import com.example.ui.components.EWalletLogoBadge
+import com.example.ui.components.IndonesianBankPickerSheet
+import com.example.ui.components.IndonesianEWalletPickerSheet
+import com.example.ui.components.VlynciaSurfaceCard
 import com.example.ui.components.WalletIconBadge
-import com.example.ui.theme.AmberContainer
-import com.example.ui.theme.AmberWarning
-import com.example.ui.theme.CrimsonContainer
-import com.example.ui.theme.CrimsonGlow
+import com.example.ui.theme.BrutalBlueFill
+import com.example.ui.theme.BrutalCanvas
+import com.example.ui.theme.BrutalInk
+import com.example.ui.theme.BrutalMintFill
+import com.example.ui.theme.BrutalWhite
+import com.example.ui.theme.BrutalYellow
 import com.example.ui.theme.CrimsonPrimary
-import com.example.ui.theme.ElevatedSlate
-import com.example.ui.theme.EmeraldContainer
-import com.example.ui.theme.EmeraldIncome
-import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.MonoHeroStyle
 import com.example.ui.theme.MonoSmallStyle
-import com.example.ui.theme.MoonlightSilver
 import com.example.ui.theme.MutedSilver
 import com.example.ui.theme.RoseExpense
-import com.example.ui.theme.SilverInk
-import com.example.ui.theme.VelvetSurface
 import com.example.util.CurrencyFormatter
 import com.example.util.DateTimeHelper
 
@@ -91,6 +100,7 @@ import com.example.util.DateTimeHelper
 fun TransactionEditorSheet(
     wallets: List<WalletEntity>,
     initialTransaction: TransactionEntity?,
+    defaultType: TransactionType = TransactionType.EXPENSE,
     onDismiss: () -> Unit,
     onSave: (
         existingId: Long,
@@ -99,6 +109,9 @@ fun TransactionEditorSheet(
         categoryKey: String,
         walletId: Long,
         destinationWalletId: Long?,
+        recipientProvider: String,
+        recipientAccountNumber: String,
+        recipientName: String,
         note: String,
         timestamp: Long
     ) -> Unit,
@@ -106,8 +119,8 @@ fun TransactionEditorSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var selectedType by remember(initialTransaction) {
-        mutableStateOf(initialTransaction?.transactionType ?: TransactionType.EXPENSE)
+    var selectedType by remember(initialTransaction, defaultType) {
+        mutableStateOf(initialTransaction?.transactionType ?: defaultType)
     }
     var amountText by remember(initialTransaction) {
         mutableStateOf(
@@ -116,10 +129,10 @@ fun TransactionEditorSheet(
             } else ""
         )
     }
-    var selectedCategoryKey by remember(initialTransaction) {
+    var selectedCategoryKey by remember(initialTransaction, defaultType) {
         mutableStateOf(
             initialTransaction?.categoryKey
-                ?: CategoryCatalog.expenseCategories.first().key
+                ?: CategoryCatalog.forType(initialTransaction?.transactionType ?: defaultType).first().key
         )
     }
     var selectedWalletId by remember(initialTransaction, wallets) {
@@ -128,13 +141,36 @@ fun TransactionEditorSheet(
         )
     }
     var destinationWalletId by remember(initialTransaction, wallets) {
-        mutableLongStateOf(
-            initialTransaction?.destinationWalletId
-                ?: wallets.firstOrNull { it.id != selectedWalletId }?.id
-                ?: wallets.firstOrNull()?.id
-                ?: 0L
+        mutableStateOf<Long?>(initialTransaction?.destinationWalletId)
+    }
+
+    // Recipient details for Bank / E-Wallet transfers
+    var selectedDestBank by remember(initialTransaction) {
+        mutableStateOf<IndonesianBank?>(
+            initialTransaction?.recipientProvider?.takeIf { it.isNotBlank() }?.let { provider ->
+                IndonesianBankCatalog.allBanks.firstOrNull {
+                    it.shortName.equals(provider, ignoreCase = true) ||
+                        it.fullName.equals(provider, ignoreCase = true)
+                }
+            }
         )
     }
+    var selectedDestEWallet by remember(initialTransaction) {
+        mutableStateOf<IndonesianEWallet?>(
+            initialTransaction?.recipientProvider?.takeIf { it.isNotBlank() }?.let { provider ->
+                IndonesianEWalletCatalog.allEWallets.firstOrNull {
+                    it.name.equals(provider, ignoreCase = true)
+                }
+            }
+        )
+    }
+    var recipientAccountNumber by remember(initialTransaction) {
+        mutableStateOf(initialTransaction?.recipientAccountNumber ?: "")
+    }
+    var recipientName by remember(initialTransaction) {
+        mutableStateOf(initialTransaction?.recipientName ?: "")
+    }
+
     var note by remember(initialTransaction) {
         mutableStateOf(initialTransaction?.note ?: "")
     }
@@ -142,7 +178,12 @@ fun TransactionEditorSheet(
         mutableLongStateOf(initialTransaction?.timestamp ?: System.currentTimeMillis())
     }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showDestBankPicker by remember { mutableStateOf(false) }
+    var showDestEWalletPicker by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
+
+    val selectedSourceWallet = wallets.firstOrNull { it.id == selectedWalletId }
+    val sourceWalletType = selectedSourceWallet?.walletType ?: WalletType.CASH
 
     val quickAmounts = remember {
         listOf(
@@ -157,9 +198,9 @@ fun TransactionEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = VelvetSurface,
-        contentColor = SilverInk,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        containerColor = BrutalCanvas,
+        contentColor = BrutalInk,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
             modifier = Modifier
@@ -169,7 +210,6 @@ fun TransactionEditorSheet(
                 .padding(horizontal = 20.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -182,7 +222,7 @@ fun TransactionEditorSheet(
                         stringResource(R.string.title_edit_transaction)
                     },
                     style = MaterialTheme.typography.headlineSmall,
-                    color = SilverInk
+                    color = BrutalInk
                 )
                 if (initialTransaction != null && onDelete != null) {
                     IconButton(
@@ -200,12 +240,14 @@ fun TransactionEditorSheet(
                 }
             }
 
-            // 3-Way Segmented Transaction Type Selector
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = ElevatedSlate,
-                border = BorderStroke(1.dp, HairlineBorder),
-                modifier = Modifier.fillMaxWidth()
+            // Neo-Brutalist 3-Way Segmented Selector
+            val segShape = RoundedCornerShape(12.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(segShape)
+                    .background(BrutalWhite)
+                    .border(BrutalTokens.BorderCard, BrutalInk, segShape)
             ) {
                 Row(
                     modifier = Modifier
@@ -216,24 +258,23 @@ fun TransactionEditorSheet(
                     TransactionType.entries.forEach { type ->
                         val isSelected = selectedType == type
                         val activeBg = when (type) {
-                            TransactionType.EXPENSE -> CrimsonContainer
-                            TransactionType.INCOME -> EmeraldContainer
-                            TransactionType.TRANSFER -> AmberContainer
+                            TransactionType.EXPENSE -> CrimsonPrimary
+                            TransactionType.INCOME -> BrutalMintFill
+                            TransactionType.TRANSFER -> BrutalYellow
                         }
                         val activeText = when (type) {
-                            TransactionType.EXPENSE -> CrimsonGlow
-                            TransactionType.INCOME -> EmeraldIncome
-                            TransactionType.TRANSFER -> AmberWarning
+                            TransactionType.EXPENSE -> BrutalWhite
+                            else -> BrutalInk
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(9.dp))
                                 .background(if (isSelected) activeBg else Color.Transparent)
                                 .border(
-                                    width = if (isSelected) 1.dp else 0.dp,
-                                    color = if (isSelected) activeText.copy(alpha = 0.6f) else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp)
+                                    width = if (isSelected) BrutalTokens.BorderControl else 0.dp,
+                                    color = if (isSelected) BrutalInk else Color.Transparent,
+                                    shape = RoundedCornerShape(9.dp)
                                 )
                                 .clickable {
                                     selectedType = type
@@ -243,9 +284,6 @@ fun TransactionEditorSheet(
                                         if (validCategories.none { it.key == selectedCategoryKey }) {
                                             selectedCategoryKey = validCategories.first().key
                                         }
-                                    } else if (destinationWalletId == selectedWalletId) {
-                                        destinationWalletId = wallets.firstOrNull { it.id != selectedWalletId }?.id
-                                            ?: selectedWalletId
                                     }
                                 }
                                 .minimumInteractiveComponentSize()
@@ -255,14 +293,15 @@ fun TransactionEditorSheet(
                             Text(
                                 text = type.label,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (isSelected) activeText else MutedSilver
+                                color = if (isSelected) activeText else MutedSilver,
+                                maxLines = 1
                             )
                         }
                     }
                 }
             }
 
-            // Amount Input + Quick Chips
+            // 1. Amount Input + Quick Chips (Always FIRST — including for Bank & E-Wallet Transfer)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = amountText,
@@ -270,25 +309,33 @@ fun TransactionEditorSheet(
                         amountText = CurrencyFormatter.formatInputGrouping(raw)
                         validationError = null
                     },
-                    label = { Text(stringResource(R.string.label_amount_idr)) },
+                    label = {
+                        Text(
+                            if (selectedType == TransactionType.TRANSFER) {
+                                "Nominal Transfer (Rp)"
+                            } else {
+                                stringResource(R.string.label_amount_idr)
+                            }
+                        )
+                    },
                     prefix = {
                         Text(
                             text = "Rp ",
-                            style = MonoHeroStyle.copy(fontSize = 22.sp),
-                            color = MoonlightSilver
+                            style = MonoHeroStyle.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                            color = BrutalInk
                         )
                     },
-                    textStyle = MonoHeroStyle.copy(fontSize = 24.sp, color = SilverInk),
+                    textStyle = MonoHeroStyle.copy(fontSize = 24.sp, color = BrutalInk),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = ElevatedSlate,
-                        unfocusedContainerColor = ElevatedSlate,
-                        focusedBorderColor = CrimsonGlow,
-                        unfocusedBorderColor = HairlineBorder,
-                        focusedLabelColor = CrimsonGlow,
-                        cursorColor = CrimsonGlow
+                        focusedContainerColor = BrutalWhite,
+                        unfocusedContainerColor = BrutalWhite,
+                        focusedBorderColor = BrutalInk,
+                        unfocusedBorderColor = BrutalInk,
+                        focusedLabelColor = BrutalInk,
+                        cursorColor = CrimsonPrimary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -308,23 +355,23 @@ fun TransactionEditorSheet(
                                 amountText = CurrencyFormatter.formatInputGrouping((current + delta).toString())
                                 validationError = null
                             },
-                            shape = RoundedCornerShape(10.dp),
-                            color = ElevatedSlate,
-                            border = BorderStroke(1.dp, HairlineBorder),
+                            shape = RoundedCornerShape(9.dp),
+                            color = BrutalWhite,
+                            border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
                             modifier = Modifier.testTag("quick_amount_$delta")
                         ) {
                             Text(
                                 text = label,
-                                style = MonoSmallStyle,
-                                color = MoonlightSilver,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                style = MonoSmallStyle.copy(fontWeight = FontWeight.Bold),
+                                color = BrutalInk,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                             )
                         }
                     }
                 }
             }
 
-            // Wallet Selection (Source + Destination for Transfer)
+            // 2. Source Wallet Picker
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = if (selectedType == TransactionType.TRANSFER) {
@@ -333,45 +380,134 @@ fun TransactionEditorSheet(
                         stringResource(R.string.label_select_wallet)
                     },
                     style = MaterialTheme.typography.labelLarge,
-                    color = MoonlightSilver
+                    color = BrutalInk
                 )
                 WalletChipRow(
                     wallets = wallets,
                     selectedId = selectedWalletId,
                     onSelect = { id ->
+                        val prevType = wallets.firstOrNull { it.id == selectedWalletId }?.walletType
+                        val nextType = wallets.firstOrNull { it.id == id }?.walletType
                         selectedWalletId = id
+                        if (destinationWalletId == id) {
+                            destinationWalletId = null
+                        }
+                        if (prevType != nextType) {
+                            selectedDestBank = null
+                            selectedDestEWallet = null
+                            destinationWalletId = null
+                        }
                         validationError = null
                     },
                     tagPrefix = "source_wallet"
                 )
+            }
 
-                if (selectedType == TransactionType.TRANSFER) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.label_destination_wallet),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MoonlightSilver
-                    )
-                    WalletChipRow(
-                        wallets = wallets,
-                        selectedId = destinationWalletId,
-                        onSelect = { id ->
-                            destinationWalletId = id
-                            validationError = null
-                        },
-                        tagPrefix = "dest_wallet"
-                    )
+            // 3. Transfer Destination Flow (Tailored to Bank, E-Wallet, or Cash source wallet)
+            if (selectedType == TransactionType.TRANSFER) {
+                when (sourceWalletType) {
+                    WalletType.BANK -> {
+                        TransferBankDestinationSection(
+                            otherOwnBankWallets = wallets.filter {
+                                it.id != selectedWalletId && it.walletType == WalletType.BANK
+                            },
+                            linkedOwnWalletId = destinationWalletId,
+                            selectedBank = selectedDestBank,
+                            accountNumber = recipientAccountNumber,
+                            recipientName = recipientName,
+                            onSelectOwnWallet = { ownWallet ->
+                                if (ownWallet == null) {
+                                    destinationWalletId = null
+                                } else {
+                                    destinationWalletId = ownWallet.id
+                                    selectedDestBank = IndonesianBankCatalog.findByIconKey(ownWallet.iconKey)
+                                    if (ownWallet.accountNumber.isNotBlank()) {
+                                        recipientAccountNumber = ownWallet.accountNumber
+                                    }
+                                    recipientName = ownWallet.name
+                                    validationError = null
+                                }
+                            },
+                            onOpenBankPicker = { showDestBankPicker = true },
+                            onAccountNumberChange = { raw ->
+                                recipientAccountNumber = raw.filter { it.isDigit() }.take(24)
+                                validationError = null
+                            },
+                            onRecipientNameChange = {
+                                recipientName = it
+                                validationError = null
+                            }
+                        )
+                    }
+
+                    WalletType.EWALLET -> {
+                        TransferEWalletDestinationSection(
+                            otherOwnEWallets = wallets.filter {
+                                it.id != selectedWalletId && it.walletType == WalletType.EWALLET
+                            },
+                            linkedOwnWalletId = destinationWalletId,
+                            selectedEWallet = selectedDestEWallet,
+                            accountNumber = recipientAccountNumber,
+                            recipientName = recipientName,
+                            onSelectOwnWallet = { ownWallet ->
+                                if (ownWallet == null) {
+                                    destinationWalletId = null
+                                } else {
+                                    destinationWalletId = ownWallet.id
+                                    selectedDestEWallet = IndonesianEWalletCatalog.findByIconKey(ownWallet.iconKey)
+                                    if (ownWallet.accountNumber.isNotBlank()) {
+                                        recipientAccountNumber = ownWallet.accountNumber
+                                    }
+                                    recipientName = ownWallet.name
+                                    validationError = null
+                                }
+                            },
+                            onOpenEWalletPicker = { showDestEWalletPicker = true },
+                            onAccountNumberChange = { raw ->
+                                recipientAccountNumber = raw.filter { it.isDigit() }.take(20)
+                                validationError = null
+                            },
+                            onRecipientNameChange = {
+                                recipientName = it
+                                validationError = null
+                            }
+                        )
+                    }
+
+                    WalletType.CASH -> {
+                        val availableTargets = wallets.filter { it.id != selectedWalletId }
+                        val resolvedDestId = destinationWalletId ?: availableTargets.firstOrNull()?.id ?: 0L
+                        if (destinationWalletId == null && resolvedDestId != 0L) {
+                            destinationWalletId = resolvedDestId
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = stringResource(R.string.label_destination_wallet),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = BrutalInk
+                            )
+                            WalletChipRow(
+                                wallets = availableTargets,
+                                selectedId = destinationWalletId ?: 0L,
+                                onSelect = { id ->
+                                    destinationWalletId = id
+                                    validationError = null
+                                },
+                                tagPrefix = "dest_wallet"
+                            )
+                        }
+                    }
                 }
             }
 
-            // Category Selection (Expense & Income)
+            // 4. Category Selection (for Expense / Income)
             if (selectedType != TransactionType.TRANSFER) {
                 val categories = CategoryCatalog.forType(selectedType)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = stringResource(R.string.label_select_category),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MoonlightSilver
+                        color = BrutalInk
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -382,29 +518,29 @@ fun TransactionEditorSheet(
                             val isSelected = selectedCategoryKey == cat.key
                             Surface(
                                 onClick = { selectedCategoryKey = cat.key },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) cat.color.copy(alpha = 0.22f) else ElevatedSlate,
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) BrutalYellow else BrutalWhite,
                                 border = BorderStroke(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) cat.color else HairlineBorder
+                                    width = if (isSelected) BrutalTokens.BorderCard else BrutalTokens.BorderControl,
+                                    color = BrutalInk
                                 ),
                                 modifier = Modifier.testTag("cat_chip_${cat.key}")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
                                         imageVector = cat.icon,
                                         contentDescription = cat.label,
-                                        tint = if (isSelected) cat.color else MutedSilver,
+                                        tint = BrutalInk,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = cat.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (isSelected) SilverInk else MoonlightSilver,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = BrutalInk,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -415,13 +551,13 @@ fun TransactionEditorSheet(
                 }
             }
 
-            // Date & Note Row
+            // 5. Date & Note
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
                     onClick = { showDatePicker = true },
-                    shape = RoundedCornerShape(14.dp),
-                    color = ElevatedSlate,
-                    border = BorderStroke(1.dp, HairlineBorder),
+                    shape = RoundedCornerShape(12.dp),
+                    color = BrutalWhite,
+                    border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("tx_date_picker_button")
@@ -440,7 +576,7 @@ fun TransactionEditorSheet(
                             Icon(
                                 imageVector = Icons.Rounded.CalendarMonth,
                                 contentDescription = stringResource(R.string.label_date),
-                                tint = CrimsonGlow,
+                                tint = BrutalInk,
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
@@ -452,7 +588,8 @@ fun TransactionEditorSheet(
                         Text(
                             text = DateTimeHelper.formatFullDate(timestampMillis),
                             style = MaterialTheme.typography.titleSmall,
-                            color = SilverInk
+                            color = BrutalInk,
+                            modifier = Modifier.testTag("tx_selected_date_label")
                         )
                     }
                 }
@@ -463,14 +600,14 @@ fun TransactionEditorSheet(
                     label = { Text(stringResource(R.string.label_note_optional)) },
                     placeholder = { Text(stringResource(R.string.hint_note), color = MutedSilver) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = ElevatedSlate,
-                        unfocusedContainerColor = ElevatedSlate,
-                        focusedBorderColor = CrimsonGlow,
-                        unfocusedBorderColor = HairlineBorder,
-                        focusedLabelColor = CrimsonGlow,
-                        cursorColor = CrimsonGlow
+                        focusedContainerColor = BrutalWhite,
+                        unfocusedContainerColor = BrutalWhite,
+                        focusedBorderColor = BrutalInk,
+                        unfocusedBorderColor = BrutalInk,
+                        focusedLabelColor = BrutalInk,
+                        cursorColor = CrimsonPrimary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -481,22 +618,94 @@ fun TransactionEditorSheet(
             if (validationError != null) {
                 Text(
                     text = validationError!!,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                     color = RoseExpense
                 )
             }
 
-            // Save Button
-            Button(
+            // 6. Save Button
+            BrutalActionButton(
+                text = if (initialTransaction == null) "Simpan ${selectedType.label}" else "Simpan Perubahan",
                 onClick = {
                     val amount = CurrencyFormatter.parseRupiahInput(amountText)
+                    val cleanAccountNum = recipientAccountNumber.filter { it.isDigit() }
+                    val cleanRecipientName = recipientName.trim()
+
                     when {
-                        amount <= 0L -> validationError = "Masukkan nominal lebih dari Rp 0"
-                        selectedWalletId == 0L -> validationError = "Pilih dompet terlebih dahulu"
-                        selectedType == TransactionType.TRANSFER && wallets.size < 2 ->
-                            validationError = "Tambahkan minimal 2 dompet untuk melakukan transfer"
-                        selectedType == TransactionType.TRANSFER && selectedWalletId == destinationWalletId ->
-                            validationError = "Dompet asal dan tujuan tidak boleh sama"
+                        amount <= 0L -> {
+                            validationError = "Masukkan nominal lebih dari Rp 0"
+                        }
+                        selectedWalletId == 0L -> {
+                            validationError = "Pilih dompet terlebih dahulu"
+                        }
+                        selectedType == TransactionType.TRANSFER && sourceWalletType == WalletType.BANK -> {
+                            when {
+                                selectedDestBank == null ->
+                                    validationError = "Pilih bank tujuan terlebih dahulu"
+                                cleanAccountNum.length < 5 ->
+                                    validationError = "Nomor rekening tujuan wajib diisi (hanya angka, min. 5 digit)"
+                                cleanRecipientName.isEmpty() ->
+                                    validationError = "Nama penerima / pemilik rekening tujuan wajib diisi"
+                                else -> onSave(
+                                    initialTransaction?.id ?: 0L,
+                                    selectedType,
+                                    amount,
+                                    "transfer",
+                                    selectedWalletId,
+                                    destinationWalletId?.takeIf { it != selectedWalletId },
+                                    selectedDestBank!!.shortName,
+                                    cleanAccountNum,
+                                    cleanRecipientName,
+                                    note,
+                                    timestampMillis
+                                )
+                            }
+                        }
+                        selectedType == TransactionType.TRANSFER && sourceWalletType == WalletType.EWALLET -> {
+                            when {
+                                selectedDestEWallet == null ->
+                                    validationError = "Pilih e-wallet tujuan terlebih dahulu"
+                                cleanAccountNum.length < 8 ->
+                                    validationError = "Nomor HP / akun e-wallet tujuan wajib diisi (hanya angka, min. 8 digit)"
+                                cleanRecipientName.isEmpty() ->
+                                    validationError = "Nama penerima / akun tujuan wajib diisi"
+                                else -> onSave(
+                                    initialTransaction?.id ?: 0L,
+                                    selectedType,
+                                    amount,
+                                    "transfer",
+                                    selectedWalletId,
+                                    destinationWalletId?.takeIf { it != selectedWalletId },
+                                    selectedDestEWallet!!.name,
+                                    cleanAccountNum,
+                                    cleanRecipientName,
+                                    note,
+                                    timestampMillis
+                                )
+                            }
+                        }
+                        selectedType == TransactionType.TRANSFER -> {
+                            val destId = destinationWalletId
+                            when {
+                                wallets.size < 2 ->
+                                    validationError = "Tambahkan minimal 2 dompet untuk melakukan transfer"
+                                destId == null || destId == selectedWalletId ->
+                                    validationError = "Pilih dompet tujuan yang berbeda dari dompet asal"
+                                else -> onSave(
+                                    initialTransaction?.id ?: 0L,
+                                    selectedType,
+                                    amount,
+                                    "transfer",
+                                    selectedWalletId,
+                                    destId,
+                                    "",
+                                    "",
+                                    "",
+                                    note,
+                                    timestampMillis
+                                )
+                            }
+                        }
                         else -> {
                             onSave(
                                 initialTransaction?.id ?: 0L,
@@ -504,50 +713,56 @@ fun TransactionEditorSheet(
                                 amount,
                                 selectedCategoryKey,
                                 selectedWalletId,
-                                if (selectedType == TransactionType.TRANSFER) destinationWalletId else null,
+                                null,
+                                "",
+                                "",
+                                "",
                                 note,
                                 timestampMillis
                             )
                         }
                     }
                 },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = when (selectedType) {
-                        TransactionType.EXPENSE -> CrimsonPrimary
-                        TransactionType.INCOME -> EmeraldIncome
-                        TransactionType.TRANSFER -> AmberWarning
-                    },
-                    contentColor = if (selectedType == TransactionType.EXPENSE) SilverInk else Color(0xFF0D0C10)
-                ),
+                containerColor = when (selectedType) {
+                    TransactionType.EXPENSE -> CrimsonPrimary
+                    TransactionType.INCOME -> BrutalMintFill
+                    TransactionType.TRANSFER -> BrutalYellow
+                },
+                contentColor = if (selectedType == TransactionType.EXPENSE) BrutalWhite else BrutalInk,
+                height = 54.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
                     .testTag("tx_save_button")
-            ) {
-                Text(
-                    text = if (initialTransaction == null) "Simpan ${selectedType.label}" else "Simpan Perubahan",
-                    style = MaterialTheme.typography.titleSmall
-                )
-            }
+            )
             Spacer(Modifier.height(8.dp))
         }
     }
 
+    // Timezone-safe DatePicker (fixes off-by-one UTC shift & allows today/future dates freely)
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = timestampMillis)
+        val initialUtcMillis = remember(timestampMillis) {
+            DateTimeHelper.localMillisToUtcDatePickerMillis(timestampMillis)
+        }
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialUtcMillis,
+            selectableDates = DatePickerDefaults.AllDates
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        datePickerState.selectedDateMillis?.let { picked ->
-                            timestampMillis = picked
+                        datePickerState.selectedDateMillis?.let { pickedUtcMillis ->
+                            timestampMillis = DateTimeHelper.utcDatePickerMillisToLocalMillis(
+                                utcPickerMillis = pickedUtcMillis,
+                                referenceLocalMillis = timestampMillis
+                            )
                         }
                         showDatePicker = false
-                    }
+                    },
+                    modifier = Modifier.testTag("tx_date_confirm_button")
                 ) {
-                    Text("Pilih", color = CrimsonGlow)
+                    Text("Pilih", color = CrimsonPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -558,6 +773,406 @@ fun TransactionEditorSheet(
         ) {
             DatePicker(state = datePickerState)
         }
+    }
+
+    if (showDestBankPicker) {
+        IndonesianBankPickerSheet(
+            selectedBankId = selectedDestBank?.id,
+            title = "Pilih Bank Tujuan",
+            onDismiss = { showDestBankPicker = false },
+            onSelectBank = { bank ->
+                selectedDestBank = bank
+                validationError = null
+                showDestBankPicker = false
+            }
+        )
+    }
+
+    if (showDestEWalletPicker) {
+        IndonesianEWalletPickerSheet(
+            selectedEWalletId = selectedDestEWallet?.id,
+            title = "Pilih E-Wallet Tujuan",
+            onDismiss = { showDestEWalletPicker = false },
+            onSelectEWallet = { ew ->
+                selectedDestEWallet = ew
+                validationError = null
+                showDestEWalletPicker = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun TransferBankDestinationSection(
+    otherOwnBankWallets: List<WalletEntity>,
+    linkedOwnWalletId: Long?,
+    selectedBank: IndonesianBank?,
+    accountNumber: String,
+    recipientName: String,
+    onSelectOwnWallet: (WalletEntity?) -> Unit,
+    onOpenBankPicker: () -> Unit,
+    onAccountNumberChange: (String) -> Unit,
+    onRecipientNameChange: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Tujuan Transfer Bank",
+            style = MaterialTheme.typography.labelLarge,
+            color = BrutalInk
+        )
+
+        if (otherOwnBankWallets.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = linkedOwnWalletId == null,
+                    onClick = { onSelectOwnWallet(null) },
+                    label = {
+                        Text(
+                            "Rekening Lain",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = BrutalWhite,
+                        labelColor = BrutalInk,
+                        selectedContainerColor = BrutalYellow,
+                        selectedLabelColor = BrutalInk
+                    ),
+                    border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
+                    shape = RoundedCornerShape(9.dp)
+                )
+                otherOwnBankWallets.forEach { w ->
+                    val selected = linkedOwnWalletId == w.id
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectOwnWallet(w) },
+                        leadingIcon = { WalletIconBadge(wallet = w, size = 18.dp) },
+                        label = {
+                            Text(
+                                "Ke ${w.name}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = BrutalWhite,
+                            labelColor = BrutalInk,
+                            selectedContainerColor = BrutalMintFill,
+                            selectedLabelColor = BrutalInk
+                        ),
+                        border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
+                        shape = RoundedCornerShape(9.dp)
+                    )
+                }
+            }
+        }
+
+        // Bank Tujuan Selector
+        VlynciaSurfaceCard(
+            onClick = onOpenBankPicker,
+            containerColor = BrutalWhite,
+            shadowOffset = BrutalTokens.ShadowControl,
+            cornerRadius = 12.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("transfer_dest_bank_picker")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selectedBank != null) {
+                    BankLogoBadge(bank = selectedBank, size = 36.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = selectedBank.shortName,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = BrutalInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = selectedBank.fullName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(BrutalYellow)
+                            .border(BrutalTokens.BorderControl, BrutalInk, RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalance,
+                            contentDescription = null,
+                            tint = BrutalInk,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Pilih Bank Tujuan",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = BrutalInk
+                        )
+                        Text(
+                            text = "Cari dari seluruh bank di Indonesia",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSilver
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = BrutalInk
+                )
+            }
+        }
+
+        // Nomor Rekening Tujuan (Numeric Only)
+        OutlinedTextField(
+            value = accountNumber,
+            onValueChange = onAccountNumberChange,
+            label = { Text("Nomor Rekening Tujuan") },
+            placeholder = { Text("Masukkan nomor rekening (hanya angka)", color = MutedSilver) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = BrutalWhite,
+                unfocusedContainerColor = BrutalWhite,
+                focusedBorderColor = BrutalInk,
+                unfocusedBorderColor = BrutalInk,
+                focusedLabelColor = BrutalInk,
+                cursorColor = CrimsonPrimary
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("transfer_dest_account_input")
+        )
+
+        // Nama Penerima / Pemilik Rekening Tujuan
+        OutlinedTextField(
+            value = recipientName,
+            onValueChange = onRecipientNameChange,
+            label = { Text("Nama Penerima / Pemilik Rekening Tujuan") },
+            placeholder = { Text("Mis. Budi Santoso", color = MutedSilver) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = BrutalWhite,
+                unfocusedContainerColor = BrutalWhite,
+                focusedBorderColor = BrutalInk,
+                unfocusedBorderColor = BrutalInk,
+                focusedLabelColor = BrutalInk,
+                cursorColor = CrimsonPrimary
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("transfer_recipient_name_input")
+        )
+    }
+}
+
+@Composable
+private fun TransferEWalletDestinationSection(
+    otherOwnEWallets: List<WalletEntity>,
+    linkedOwnWalletId: Long?,
+    selectedEWallet: IndonesianEWallet?,
+    accountNumber: String,
+    recipientName: String,
+    onSelectOwnWallet: (WalletEntity?) -> Unit,
+    onOpenEWalletPicker: () -> Unit,
+    onAccountNumberChange: (String) -> Unit,
+    onRecipientNameChange: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Tujuan Transfer E-Wallet",
+            style = MaterialTheme.typography.labelLarge,
+            color = BrutalInk
+        )
+
+        if (otherOwnEWallets.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = linkedOwnWalletId == null,
+                    onClick = { onSelectOwnWallet(null) },
+                    label = {
+                        Text(
+                            "Akun Lain",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = BrutalWhite,
+                        labelColor = BrutalInk,
+                        selectedContainerColor = BrutalYellow,
+                        selectedLabelColor = BrutalInk
+                    ),
+                    border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
+                    shape = RoundedCornerShape(9.dp)
+                )
+                otherOwnEWallets.forEach { w ->
+                    val selected = linkedOwnWalletId == w.id
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectOwnWallet(w) },
+                        leadingIcon = { WalletIconBadge(wallet = w, size = 18.dp) },
+                        label = {
+                            Text(
+                                "Ke ${w.name}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = BrutalWhite,
+                            labelColor = BrutalInk,
+                            selectedContainerColor = BrutalMintFill,
+                            selectedLabelColor = BrutalInk
+                        ),
+                        border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
+                        shape = RoundedCornerShape(9.dp)
+                    )
+                }
+            }
+        }
+
+        // E-Wallet Tujuan Selector
+        VlynciaSurfaceCard(
+            onClick = onOpenEWalletPicker,
+            containerColor = BrutalWhite,
+            shadowOffset = BrutalTokens.ShadowControl,
+            cornerRadius = 12.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("transfer_dest_ewallet_picker")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selectedEWallet != null) {
+                    EWalletLogoBadge(eWallet = selectedEWallet, size = 36.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = selectedEWallet.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = BrutalInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = selectedEWallet.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(BrutalMintFill)
+                            .border(BrutalTokens.BorderControl, BrutalInk, RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = BrutalInk,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Pilih E-Wallet Tujuan",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = BrutalInk
+                        )
+                        Text(
+                            text = "GoPay, OVO, DANA, ShopeePay, LinkAja, dll.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSilver
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = BrutalInk
+                )
+            }
+        }
+
+        // Nomor HP / Nomor Akun E-Wallet Tujuan (Numeric Only)
+        OutlinedTextField(
+            value = accountNumber,
+            onValueChange = onAccountNumberChange,
+            label = { Text("Nomor HP / Nomor Akun E-Wallet Tujuan") },
+            placeholder = { Text("Mis. 081234567890", color = MutedSilver) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = BrutalWhite,
+                unfocusedContainerColor = BrutalWhite,
+                focusedBorderColor = BrutalInk,
+                unfocusedBorderColor = BrutalInk,
+                focusedLabelColor = BrutalInk,
+                cursorColor = CrimsonPrimary
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("transfer_dest_phone_input")
+        )
+
+        // Nama Penerima / Akun Tujuan
+        OutlinedTextField(
+            value = recipientName,
+            onValueChange = onRecipientNameChange,
+            label = { Text("Nama Penerima / Akun Tujuan") },
+            placeholder = { Text("Mis. Siti Rahma", color = MutedSilver) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = BrutalWhite,
+                unfocusedContainerColor = BrutalWhite,
+                focusedBorderColor = BrutalInk,
+                unfocusedBorderColor = BrutalInk,
+                focusedLabelColor = BrutalInk,
+                cursorColor = CrimsonPrimary
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("transfer_recipient_name_input")
+        )
     }
 }
 
@@ -576,7 +1191,6 @@ private fun WalletChipRow(
     ) {
         wallets.forEach { wallet ->
             val selected = wallet.id == selectedId
-            val accent = Color(wallet.accentHex)
             FilterChip(
                 selected = selected,
                 onClick = { onSelect(wallet.id) },
@@ -589,17 +1203,17 @@ private fun WalletChipRow(
                 label = {
                     Text(
                         text = wallet.name,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = ElevatedSlate,
-                    labelColor = MoonlightSilver,
-                    selectedContainerColor = accent.copy(alpha = 0.2f),
-                    selectedLabelColor = SilverInk
+                    containerColor = BrutalWhite,
+                    labelColor = BrutalInk,
+                    selectedContainerColor = BrutalBlueFill.copy(alpha = 0.4f),
+                    selectedLabelColor = BrutalInk
                 ),
-                border = BorderStroke(1.dp, if (selected) accent else HairlineBorder),
-                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
+                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.testTag("${tagPrefix}_${wallet.id}")
             )
         }

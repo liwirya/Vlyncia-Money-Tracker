@@ -2,17 +2,22 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -33,8 +38,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.TransactionEntity
@@ -42,18 +50,18 @@ import com.example.data.model.TransactionType
 import com.example.ui.VlynciaUiState
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.MonthSelectorPill
+import com.example.ui.components.ScreenTopHeader
 import com.example.ui.components.TransactionRowItem
 import com.example.ui.components.VlynciaSurfaceCard
-import com.example.ui.theme.CrimsonContainer
-import com.example.ui.theme.CrimsonGlow
-import com.example.ui.theme.ElevatedSlate
+import com.example.ui.theme.BrutalInk
+import com.example.ui.theme.BrutalWhite
+import com.example.ui.theme.BrutalYellow
+import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.EmeraldIncome
-import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.MonoBodyStyle
 import com.example.ui.theme.MonoSmallStyle
-import com.example.ui.theme.MoonlightSilver
 import com.example.ui.theme.MutedSilver
 import com.example.ui.theme.RoseExpense
-import com.example.ui.theme.SilverInk
 import com.example.util.CurrencyFormatter
 
 @Composable
@@ -73,77 +81,122 @@ fun TransactionsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header + Month Picker
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.nav_transactions),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = SilverInk
-                )
-                MonthSelectorPill(
-                    monthKey = state.selectedMonthKey,
-                    onPreviousMonth = onPreviousMonth,
-                    onNextMonth = onNextMonth
-                )
-            }
-        }
-
-        // Search Bar
-        item {
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.search_transactions_hint),
-                        color = MutedSilver
+            ScreenTopHeader(
+                title = stringResource(R.string.nav_transactions),
+                trailing = {
+                    MonthSelectorPill(
+                        monthKey = state.selectedMonthKey,
+                        onPreviousMonth = onPreviousMonth,
+                        onNextMonth = onNextMonth
                     )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = MutedSilver
-                    )
-                },
-                trailingIcon = {
-                    if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchChange("") }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Hapus pencarian",
-                                tint = MoonlightSilver,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = ElevatedSlate,
-                    unfocusedContainerColor = ElevatedSlate,
-                    focusedBorderColor = CrimsonGlow,
-                    unfocusedBorderColor = HairlineBorder,
-                    cursorColor = CrimsonGlow
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("transactions_search_input")
+                }
             )
         }
 
-        // Type & Wallet Filters
+        // Neo-Brutalist Summary Strip
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            VlynciaSurfaceCard(
+                containerColor = BrutalWhite,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CompactSummaryMetric(
+                        label = "Pemasukan",
+                        value = CurrencyFormatter.formatCompactRupiah(state.monthlyIncome),
+                        isHidden = state.isBalanceHidden,
+                        valueColor = EmeraldIncome,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 10.dp)
+                            .width(1.5.dp)
+                            .fillMaxHeight()
+                            .background(BrutalInk)
+                    )
+                    CompactSummaryMetric(
+                        label = "Pengeluaran",
+                        value = CurrencyFormatter.formatCompactRupiah(state.monthlyExpense),
+                        isHidden = state.isBalanceHidden,
+                        valueColor = RoseExpense,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 10.dp)
+                            .width(1.5.dp)
+                            .fillMaxHeight()
+                            .background(BrutalInk)
+                    )
+                    val net = state.netCashflow
+                    CompactSummaryMetric(
+                        label = "Selisih",
+                        value = if (net > 0L) "+${CurrencyFormatter.formatCompactRupiah(net)}" else CurrencyFormatter.formatCompactRupiah(net),
+                        isHidden = state.isBalanceHidden,
+                        valueColor = if (net >= 0L) BrutalInk else RoseExpense,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // Search & Filter Chips
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.search_transactions_hint),
+                            color = MutedSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = BrutalInk
+                        )
+                    },
+                    trailingIcon = {
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Hapus pencarian",
+                                    tint = BrutalInk,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = BrutalWhite,
+                        unfocusedContainerColor = BrutalWhite,
+                        focusedBorderColor = BrutalInk,
+                        unfocusedBorderColor = BrutalInk,
+                        cursorColor = CrimsonPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("transactions_search_input")
+                )
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -198,7 +251,6 @@ fun TransactionsScreen(
             }
         }
 
-        // Grouped Transactions or Empty State
         if (state.groupedFilteredTransactions.isEmpty()) {
             item {
                 val hasFilters = state.searchQuery.isNotBlank() ||
@@ -229,8 +281,9 @@ fun TransactionsScreen(
                     ) {
                         Text(
                             text = group.headerLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MoonlightSilver
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = BrutalInk,
+                            maxLines = 1
                         )
                         if (group.netAmount != 0L) {
                             Text(
@@ -239,13 +292,17 @@ fun TransactionsScreen(
                                     hidden = state.isBalanceHidden,
                                     showPlusSign = true
                                 ),
-                                style = MonoSmallStyle,
-                                color = if (group.netAmount > 0L) EmeraldIncome else RoseExpense
+                                style = MonoSmallStyle.copy(fontWeight = FontWeight.Bold),
+                                color = if (group.netAmount > 0L) EmeraldIncome else RoseExpense,
+                                maxLines = 1
                             )
                         }
                     }
 
-                    VlynciaSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    VlynciaSurfaceCard(
+                        containerColor = BrutalWhite,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         group.items.forEachIndexed { index, tx ->
                             TransactionRowItem(
                                 transaction = tx,
@@ -256,9 +313,9 @@ fun TransactionsScreen(
                             )
                             if (index < group.items.lastIndex) {
                                 HorizontalDivider(
-                                    color = HairlineBorder.copy(alpha = 0.65f),
-                                    thickness = 0.75.dp,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                    color = BrutalInk.copy(alpha = 0.2f),
+                                    thickness = 1.5.dp,
+                                    modifier = Modifier.padding(horizontal = 14.dp)
                                 )
                             }
                         }
@@ -267,6 +324,35 @@ fun TransactionsScreen(
             }
             item { Spacer(Modifier.height(8.dp)) }
         }
+    }
+}
+
+@Composable
+private fun CompactSummaryMetric(
+    label: String,
+    value: String,
+    isHidden: Boolean,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = MutedSilver,
+            maxLines = 1
+        )
+        Text(
+            text = if (isHidden) "Rp •••" else value,
+            style = MonoBodyStyle.copy(fontWeight = FontWeight.Bold),
+            color = valueColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -280,15 +366,21 @@ private fun FilterOptionChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+        label = {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                maxLines = 1
+            )
+        },
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = ElevatedSlate,
-            labelColor = MutedSilver,
-            selectedContainerColor = CrimsonContainer,
-            selectedLabelColor = CrimsonGlow
+            containerColor = BrutalWhite,
+            labelColor = BrutalInk,
+            selectedContainerColor = BrutalYellow,
+            selectedLabelColor = BrutalInk
         ),
-        border = BorderStroke(1.dp, if (selected) CrimsonGlow else HairlineBorder),
-        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.75.dp, BrutalInk),
+        shape = RoundedCornerShape(10.dp),
         modifier = Modifier.testTag(testTag)
     )
 }

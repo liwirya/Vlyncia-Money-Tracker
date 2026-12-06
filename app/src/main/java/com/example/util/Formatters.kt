@@ -6,6 +6,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 
 object CurrencyFormatter {
@@ -37,6 +38,23 @@ object CurrencyFormatter {
         }
     }
 
+    fun formatAxisCompact(amount: Long): String {
+        val absAmount = abs(amount)
+        val sign = if (amount < 0) "-" else ""
+        return when {
+            absAmount == 0L -> "0"
+            absAmount >= 1_000_000_000L -> "${sign}${compactFormat.format(absAmount / 1_000_000_000.0)}M"
+            absAmount >= 1_000_000L -> "${sign}${compactFormat.format(absAmount / 1_000_000.0)}jt"
+            absAmount >= 1_000L -> "${sign}${compactFormat.format(absAmount / 1_000.0)}rb"
+            else -> "${sign}$absAmount"
+        }
+    }
+
+    fun formatSignedPercent(value: Double): String {
+        val sign = if (value > 0.0) "+" else if (value < 0.0) "-" else ""
+        return "${sign}${compactFormat.format(abs(value))}%"
+    }
+
     fun formatInputGrouping(rawDigits: String): String {
         val cleaned = rawDigits.filter { it.isDigit() }.trimStart('0')
         if (cleaned.isEmpty()) return ""
@@ -62,6 +80,13 @@ object DateTimeHelper {
     )
 
     fun currentMonthKey(): String = monthKeyFromMillis(System.currentTimeMillis())
+
+    fun currentYear(): Int = Calendar.getInstance().get(Calendar.YEAR)
+
+    fun yearFromMonthKey(monthKey: String): Int = parseMonthKey(monthKey).first
+
+    fun monthKeysForYear(year: Int): List<String> =
+        (1..12).map { month -> String.format(Locale.US, "%04d-%02d", year, month) }
 
     fun monthKeyFromMillis(millis: Long): String {
         val cal = Calendar.getInstance().apply { timeInMillis = millis }
@@ -98,6 +123,11 @@ object DateTimeHelper {
         return "$name $year"
     }
 
+    fun formatMonthFullNameOnly(monthKey: String): String {
+        val (_, month) = parseMonthKey(monthKey)
+        return monthNamesFull.getOrElse(month - 1) { "Januari" }
+    }
+
     fun formatMonthShort(monthKey: String): String {
         val (year, month) = parseMonthKey(monthKey)
         val name = monthNamesShort.getOrElse(month - 1) { "Jan" }
@@ -127,8 +157,56 @@ object DateTimeHelper {
     }
 
     fun dayGroupKey(millis: Long): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        return sdf.format(Date(millis))
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        return String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH)
+        )
+    }
+
+    /**
+     * Converts a local epoch timestamp to UTC midnight millis representing the EXACT SAME
+     * local calendar date (YYYY-MM-DD), as required by Material 3 DatePicker.
+     */
+    fun localMillisToUtcDatePickerMillis(localMillis: Long): Long {
+        val localCal = Calendar.getInstance().apply { timeInMillis = localMillis }
+        val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(
+                localCal.get(Calendar.YEAR),
+                localCal.get(Calendar.MONTH),
+                localCal.get(Calendar.DAY_OF_MONTH),
+                0,
+                0,
+                0
+            )
+        }
+        return utcCal.timeInMillis
+    }
+
+    /**
+     * Converts Material 3 DatePicker UTC midnight millis back into local timezone millis
+     * on the EXACT same calendar date (YYYY-MM-DD), preserving local hour/minute so
+     * negative/positive timezone offsets NEVER cause an off-by-one day shift.
+     */
+    fun utcDatePickerMillisToLocalMillis(utcPickerMillis: Long, referenceLocalMillis: Long): Long {
+        val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            timeInMillis = utcPickerMillis
+        }
+        val refCal = Calendar.getInstance().apply { timeInMillis = referenceLocalMillis }
+        val localCal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+            set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+            set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
+            set(Calendar.HOUR_OF_DAY, refCal.get(Calendar.HOUR_OF_DAY))
+            set(Calendar.MINUTE, refCal.get(Calendar.MINUTE))
+            set(Calendar.SECOND, refCal.get(Calendar.SECOND))
+            set(Calendar.MILLISECOND, 0)
+        }
+        return localCal.timeInMillis
     }
 
     fun formatDayHeader(millis: Long): String {

@@ -56,8 +56,21 @@ data class CategoryBreakdownItem(
 data class MonthlyTrendPoint(
     val monthKey: String,
     val label: String,
+    val fullLabel: String,
     val income: Long,
     val expense: Long
+) {
+    val net: Long get() = income - expense
+}
+
+data class YearlyComparisonPoint(
+    val year: Int,
+    val totalIncome: Long,
+    val totalExpense: Long,
+    val netSavings: Long,
+    val savingsRatePercent: Int?,
+    val expenseChangePercent: Double?,
+    val incomeChangePercent: Double?
 )
 
 data class DayTransactionGroup(
@@ -69,6 +82,7 @@ data class DayTransactionGroup(
 
 data class VlynciaUiState(
     val selectedMonthKey: String = DateTimeHelper.currentMonthKey(),
+    val selectedAnalyticsYear: Int = DateTimeHelper.currentYear(),
     val isBalanceHidden: Boolean = false,
     val wallets: List<WalletEntity> = emptyList(),
     val totalBalance: Long = 0L,
@@ -82,6 +96,16 @@ data class VlynciaUiState(
     val expenseBreakdown: List<CategoryBreakdownItem> = emptyList(),
     val incomeBreakdown: List<CategoryBreakdownItem> = emptyList(),
     val sixMonthTrend: List<MonthlyTrendPoint> = emptyList(),
+    val yearlyMonthlyTrend: List<MonthlyTrendPoint> = emptyList(),
+    val avgMonthlyExpense: Long = 0L,
+    val activeExpenseMonthsCount: Int = 0,
+    val highestExpenseMonth: MonthlyTrendPoint? = null,
+    val selectedComparisonYears: List<Int> = listOf(
+        DateTimeHelper.currentYear() - 2,
+        DateTimeHelper.currentYear() - 1,
+        DateTimeHelper.currentYear()
+    ),
+    val yearlyComparison: List<YearlyComparisonPoint> = emptyList(),
     val avgDailyExpense: Long = 0L,
     val savingsRatePercent: Int? = null,
     val budgetItems: List<BudgetProgressItem> = emptyList(),
@@ -97,6 +121,8 @@ data class VlynciaUiState(
 
 private data class FilterState(
     val monthKey: String,
+    val analyticsYear: Int,
+    val comparisonYears: Set<Int>,
     val isBalanceHidden: Boolean,
     val searchQuery: String,
     val typeFilter: TransactionType?,
@@ -109,6 +135,14 @@ class VlynciaViewModel(
 ) : ViewModel() {
 
     private val _selectedMonthKey = MutableStateFlow(DateTimeHelper.currentMonthKey())
+    private val _selectedAnalyticsYear = MutableStateFlow(DateTimeHelper.currentYear())
+    private val _selectedComparisonYears = MutableStateFlow(
+        setOf(
+            DateTimeHelper.currentYear() - 2,
+            DateTimeHelper.currentYear() - 1,
+            DateTimeHelper.currentYear()
+        )
+    )
     private val _isBalanceHidden = MutableStateFlow(false)
     private val _searchQuery = MutableStateFlow("")
     private val _selectedTypeFilter = MutableStateFlow<TransactionType?>(null)
@@ -123,14 +157,30 @@ class VlynciaViewModel(
         }
     }
 
-    private val filterState = combine(
+    private val baseFilterFlow = combine(
         _selectedMonthKey,
-        _isBalanceHidden,
+        _selectedAnalyticsYear,
+        _selectedComparisonYears,
+        _isBalanceHidden
+    ) { monthKey, analyticsYear, comparisonYears, hidden ->
+        BaseFilterSnapshot(monthKey, analyticsYear, comparisonYears, hidden)
+    }
+
+    private val filterState = combine(
+        baseFilterFlow,
         _searchQuery,
         _selectedTypeFilter,
         _selectedWalletFilterId
-    ) { monthKey, hidden, query, typeFilter, walletId ->
-        FilterState(monthKey, hidden, query, typeFilter, walletId)
+    ) { base, query, typeFilter, walletId ->
+        FilterState(
+            monthKey = base.monthKey,
+            analyticsYear = base.analyticsYear,
+            comparisonYears = base.comparisonYears,
+            isBalanceHidden = base.isBalanceHidden,
+            searchQuery = query,
+            typeFilter = typeFilter,
+            walletFilterId = walletId
+        )
     }
 
     private val monthlyTransactionsFlow = _selectedMonthKey.flatMapLatest { monthKey ->
@@ -141,19 +191,14 @@ class VlynciaViewModel(
         repository.observeBudgetsForMonth(monthKey)
     }
 
-    private val sixMonthTransactionsFlow = _selectedMonthKey.flatMapLatest { monthKey ->
-        val keys = DateTimeHelper.recentMonthKeysEndingAt(monthKey, 6)
-        repository.observeTransactionsForMonths(keys)
-    }
-
     private val coreDataFlow = combine(
         repository.wallets,
         monthlyTransactionsFlow,
         monthlyBudgetsFlow,
         repository.savingsGoals,
-        sixMonthTransactionsFlow
-    ) { wallets, monthTxs, monthBudgets, goals, sixMonthTxs ->
-        CoreDataSnapshot(wallets, monthTxs, monthBudgets, goals, sixMonthTxs)
+        repository.allTransactions
+    ) { wallets, monthTxs, monthBudgets, goals, allTxs ->
+        CoreDataSnapshot(wallets, monthTxs, monthBudgets, goals, allTxs)
     }
 
     val uiState: StateFlow<VlynciaUiState> = combine(
@@ -230,15 +275,71 @@ class VlynciaViewModel(
             }
             .sortedByDescending { it.amount }
 
+        val allTxsByMonth = data.allTxs.groupBy { it.monthKey }
+
+        // 1. 6-Month Cashflow Trend
         val sixMonthKeys = DateTimeHelper.recentMonthKeysEndingAt(filters.monthKey, 6)
-        val txsByMonth = data.sixMonthTxs.groupBy { it.monthKey }
-        val trend = sixMonthKeys.map { mKey ->
-            val list = txsByMonth[mKey].orEmpty()
+        val sixMonthTrend = sixMonthKeys.map { mKey ->
+            val list = allTxsByMonth[mKey].orEmpty()
             MonthlyTrendPoint(
                 monthKey = mKey,
                 label = DateTimeHelper.formatMonthLabelOnly(mKey),
+                fullLabel = DateTimeHelper.formatMonthFull(mKey),
                 income = list.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount },
                 expense = list.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+            )
+        }
+
+        // 2. Full-Year Monthly Trend (January - December for selectedAnalyticsYear)
+        val yearMonthKeys = DateTimeHelper.monthKeysForYear(filters.analyticsYear)
+        val yearlyMonthlyTrend = yearMonthKeys.map { mKey ->
+            val list = allTxsByMonth[mKey].orEmpty()
+            MonthlyTrendPoint(
+                monthKey = mKey,
+                label = DateTimeHelper.formatMonthLabelOnly(mKey),
+                fullLabel = DateTimeHelper.formatMonthFull(mKey),
+                income = list.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount },
+                expense = list.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+            )
+        }
+        val activeExpenseMonths = yearlyMonthlyTrend.filter { it.expense > 0L }
+        val avgMonthlyExpense = if (activeExpenseMonths.isNotEmpty()) {
+            activeExpenseMonths.sumOf { it.expense } / activeExpenseMonths.size
+        } else 0L
+        val highestExpenseMonth = activeExpenseMonths.maxByOrNull { it.expense }
+
+        // 3. Year-over-Year (YoY) Multi-Year Comparison (freely chosen by user)
+        val txsByYear = data.allTxs.groupBy { DateTimeHelper.yearFromMonthKey(it.monthKey) }
+        val sortedSelectedYears = filters.comparisonYears
+            .ifEmpty { setOf(DateTimeHelper.currentYear()) }
+            .sorted()
+
+        val yearlyComparison = sortedSelectedYears.map { yr ->
+            val yearTxs = txsByYear[yr].orEmpty()
+            val inc = yearTxs.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount }
+            val exp = yearTxs.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+            val net = inc - exp
+            val sRate = if (inc > 0L) ((net.toDouble() / inc.toDouble()) * 100.0).toInt() else null
+
+            val prevTxs = txsByYear[yr - 1].orEmpty()
+            val prevInc = prevTxs.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount }
+            val prevExp = prevTxs.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+
+            val expChange = if (prevExp > 0L) {
+                ((exp - prevExp).toDouble() / prevExp.toDouble()) * 100.0
+            } else null
+            val incChange = if (prevInc > 0L) {
+                ((inc - prevInc).toDouble() / prevInc.toDouble()) * 100.0
+            } else null
+
+            YearlyComparisonPoint(
+                year = yr,
+                totalIncome = inc,
+                totalExpense = exp,
+                netSavings = net,
+                savingsRatePercent = sRate,
+                expenseChangePercent = expChange,
+                incomeChangePercent = incChange
             )
         }
 
@@ -261,6 +362,7 @@ class VlynciaViewModel(
 
         VlynciaUiState(
             selectedMonthKey = filters.monthKey,
+            selectedAnalyticsYear = filters.analyticsYear,
             isBalanceHidden = filters.isBalanceHidden,
             wallets = data.wallets,
             totalBalance = totalBalance,
@@ -273,7 +375,13 @@ class VlynciaViewModel(
             groupedFilteredTransactions = grouped,
             expenseBreakdown = expenseBreakdown,
             incomeBreakdown = incomeBreakdown,
-            sixMonthTrend = trend,
+            sixMonthTrend = sixMonthTrend,
+            yearlyMonthlyTrend = yearlyMonthlyTrend,
+            avgMonthlyExpense = avgMonthlyExpense,
+            activeExpenseMonthsCount = activeExpenseMonths.size,
+            highestExpenseMonth = highestExpenseMonth,
+            selectedComparisonYears = sortedSelectedYears,
+            yearlyComparison = yearlyComparison,
             avgDailyExpense = avgDaily,
             savingsRatePercent = savingsRate,
             budgetItems = budgetItems,
@@ -291,6 +399,33 @@ class VlynciaViewModel(
 
     fun shiftMonth(delta: Int) {
         _selectedMonthKey.value = DateTimeHelper.shiftMonthKey(_selectedMonthKey.value, delta)
+    }
+
+    fun shiftAnalyticsYear(delta: Int) {
+        _selectedAnalyticsYear.value = (_selectedAnalyticsYear.value + delta).coerceIn(2000, 2100)
+    }
+
+    fun selectAnalyticsYear(year: Int) {
+        _selectedAnalyticsYear.value = year.coerceIn(2000, 2100)
+    }
+
+    fun toggleComparisonYear(year: Int) {
+        val clamped = year.coerceIn(2000, 2100)
+        val current = _selectedComparisonYears.value
+        if (clamped in current) {
+            if (current.size > 1) {
+                _selectedComparisonYears.value = current - clamped
+            }
+        } else {
+            _selectedComparisonYears.value = current + clamped
+        }
+    }
+
+    fun setComparisonYears(years: Set<Int>) {
+        val valid = years.map { it.coerceIn(2000, 2100) }.toSet()
+        if (valid.isNotEmpty()) {
+            _selectedComparisonYears.value = valid
+        }
     }
 
     fun togglePrivacy() {
@@ -316,6 +451,9 @@ class VlynciaViewModel(
         categoryKey: String,
         walletId: Long,
         destinationWalletId: Long?,
+        recipientProvider: String = "",
+        recipientAccountNumber: String = "",
+        recipientName: String = "",
         note: String,
         timestamp: Long
     ) {
@@ -328,6 +466,9 @@ class VlynciaViewModel(
                 categoryKey = if (type == TransactionType.TRANSFER) "transfer" else categoryKey,
                 walletId = walletId,
                 destinationWalletId = if (type == TransactionType.TRANSFER) destinationWalletId else null,
+                recipientProvider = if (type == TransactionType.TRANSFER) recipientProvider.trim() else "",
+                recipientAccountNumber = if (type == TransactionType.TRANSFER) recipientAccountNumber.trim() else "",
+                recipientName = if (type == TransactionType.TRANSFER) recipientName.trim() else "",
                 note = note.trim(),
                 timestamp = timestamp,
                 monthKey = DateTimeHelper.monthKeyFromMillis(timestamp)
@@ -355,7 +496,8 @@ class VlynciaViewModel(
         type: WalletType,
         balance: Long,
         accentHex: Long,
-        iconKey: String = type.defaultIconKey
+        iconKey: String = type.defaultIconKey,
+        accountNumber: String = ""
     ) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
@@ -367,7 +509,8 @@ class VlynciaViewModel(
                     type = type.name,
                     balance = balance,
                     accentHex = accentHex,
-                    iconKey = iconKey.ifBlank { type.defaultIconKey }
+                    iconKey = iconKey.ifBlank { type.defaultIconKey },
+                    accountNumber = accountNumber.trim()
                 )
             )
             _snackbarMessages.tryEmit(
@@ -416,7 +559,8 @@ class VlynciaViewModel(
         currentAmount: Long,
         targetDateMillis: Long?,
         iconKey: String,
-        accentHex: Long
+        accentHex: Long,
+        photoUri: String? = null
     ) {
         val trimmed = name.trim()
         if (trimmed.isEmpty() || targetAmount <= 0L) return
@@ -429,11 +573,21 @@ class VlynciaViewModel(
                     currentAmount = currentAmount.coerceAtLeast(0L),
                     targetDateMillis = targetDateMillis,
                     iconKey = iconKey,
-                    accentHex = accentHex
+                    accentHex = accentHex,
+                    photoUri = photoUri
                 )
             )
             _snackbarMessages.tryEmit(
                 if (existingId == 0L) "Target tabungan \"$trimmed\" dibuat" else "Target tabungan diperbarui"
+            )
+        }
+    }
+
+    fun updateGoalPhoto(goal: SavingsGoalEntity, photoUri: String?) {
+        viewModelScope.launch {
+            repository.upsertSavingsGoal(goal.copy(photoUri = photoUri))
+            _snackbarMessages.tryEmit(
+                if (photoUri != null) "Foto target \"${goal.name}\" diperbarui" else "Foto target dihapus"
             )
         }
     }
@@ -453,12 +607,19 @@ class VlynciaViewModel(
         }
     }
 
+    private data class BaseFilterSnapshot(
+        val monthKey: String,
+        val analyticsYear: Int,
+        val comparisonYears: Set<Int>,
+        val isBalanceHidden: Boolean
+    )
+
     private data class CoreDataSnapshot(
         val wallets: List<WalletEntity>,
         val monthTxs: List<TransactionEntity>,
         val monthBudgets: List<BudgetEntity>,
         val goals: List<SavingsGoalEntity>,
-        val sixMonthTxs: List<TransactionEntity>
+        val allTxs: List<TransactionEntity>
     )
 
     companion object {

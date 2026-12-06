@@ -26,16 +26,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +40,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -59,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,23 +62,28 @@ import com.example.R
 import com.example.data.model.IconCatalog
 import com.example.data.model.IndonesianBank
 import com.example.data.model.IndonesianBankCatalog
+import com.example.data.model.IndonesianEWallet
+import com.example.data.model.IndonesianEWalletCatalog
 import com.example.data.model.WalletEntity
 import com.example.data.model.WalletType
 import com.example.ui.components.BankLogoBadge
+import com.example.ui.components.BrutalActionButton
+import com.example.ui.components.BrutalTokens
+import com.example.ui.components.EWalletLogoBadge
 import com.example.ui.components.IndonesianBankPickerSheet
+import com.example.ui.components.IndonesianEWalletPickerSheet
 import com.example.ui.components.VlynciaSurfaceCard
 import com.example.ui.components.WalletIconBadge
-import com.example.ui.theme.CrimsonContainer
-import com.example.ui.theme.CrimsonGlow
+import com.example.ui.theme.BrutalCanvas
+import com.example.ui.theme.BrutalInk
+import com.example.ui.theme.BrutalMintFill
+import com.example.ui.theme.BrutalWhite
+import com.example.ui.theme.BrutalYellow
 import com.example.ui.theme.CrimsonPrimary
-import com.example.ui.theme.ElevatedSlate
-import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.MonoBodyStyle
-import com.example.ui.theme.MoonlightSilver
+import com.example.ui.theme.MonoSmallStyle
 import com.example.ui.theme.MutedSilver
 import com.example.ui.theme.RoseExpense
-import com.example.ui.theme.SilverInk
-import com.example.ui.theme.VelvetSurface
 import com.example.util.CurrencyFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,46 +101,50 @@ fun ManageWalletsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = VelvetSurface,
-        contentColor = SilverInk,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        containerColor = BrutalCanvas,
+        contentColor = BrutalInk,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         text = stringResource(R.string.action_manage_wallets),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = SilverInk
+                        color = BrutalInk,
+                        maxLines = 1
                     )
                     Text(
-                        text = "Total: ${CurrencyFormatter.formatRupiah(totalBalance, hidden = isHidden)}",
-                        style = MonoBodyStyle,
-                        color = MoonlightSilver
+                        text = "Total ${CurrencyFormatter.formatRupiah(totalBalance, hidden = isHidden)}",
+                        style = MonoBodyStyle.copy(fontWeight = FontWeight.Bold),
+                        color = MutedSilver,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Button(
+                Spacer(Modifier.width(12.dp))
+                BrutalActionButton(
+                    text = "Tambah",
                     onClick = onAddWalletClick,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("sheet_add_wallet_button")
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Tambah")
-                }
+                    containerColor = CrimsonPrimary,
+                    contentColor = BrutalWhite,
+                    icon = Icons.Rounded.Add,
+                    height = 44.dp,
+                    modifier = Modifier.testTag("sheet_add_wallet_button")
+                )
             }
 
             LazyColumn(
@@ -147,13 +152,15 @@ fun ManageWalletsSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(wallets, key = { it.id }) { wallet ->
-                    val accent = Color(wallet.accentHex)
                     val linkedBank = remember(wallet.iconKey) {
                         IndonesianBankCatalog.findByIconKey(wallet.iconKey)
                     }
+                    val linkedEWallet = remember(wallet.iconKey) {
+                        IndonesianEWalletCatalog.findByIconKey(wallet.iconKey)
+                    }
                     VlynciaSurfaceCard(
-                        containerColor = ElevatedSlate,
-                        borderColor = accent.copy(alpha = 0.35f)
+                        containerColor = BrutalWhite,
+                        shadowOffset = BrutalTokens.ShadowMedium
                     ) {
                         Row(
                             modifier = Modifier
@@ -163,20 +170,40 @@ fun ManageWalletsSheet(
                         ) {
                             WalletIconBadge(wallet = wallet, size = 42.dp)
                             Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = wallet.name,
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = SilverInk
-                                )
-                                val typeLabel = linkedBank?.let { "Bank • Kode ${it.code}" } ?: wallet.walletType.label
-                                Text(
-                                    text = "$typeLabel • ${CurrencyFormatter.formatRupiah(wallet.balance, hidden = isHidden)}",
-                                    style = MonoBodyStyle,
-                                    color = MoonlightSilver,
+                                    color = BrutalInk,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                val typeLabel = linkedBank?.shortName
+                                    ?: linkedEWallet?.name
+                                    ?: wallet.walletType.label
+                                Text(
+                                    text = "$typeLabel • ${CurrencyFormatter.formatRupiah(wallet.balance, hidden = isHidden)}",
+                                    style = MonoBodyStyle,
+                                    color = MutedSilver,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (wallet.accountNumber.isNotBlank()) {
+                                    Text(
+                                        text = if (wallet.walletType == WalletType.EWALLET) {
+                                            "Akun: ${wallet.accountNumber}"
+                                        } else {
+                                            "No. Rek: ${wallet.accountNumber}"
+                                        },
+                                        style = MonoSmallStyle,
+                                        color = MutedSilver,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                             IconButton(
                                 onClick = { onEditWalletClick(wallet) },
@@ -187,7 +214,8 @@ fun ManageWalletsSheet(
                                 Icon(
                                     imageVector = Icons.Rounded.Edit,
                                     contentDescription = stringResource(R.string.action_edit),
-                                    tint = MoonlightSilver
+                                    tint = BrutalInk,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                             if (wallets.size > 1) {
@@ -200,7 +228,8 @@ fun ManageWalletsSheet(
                                     Icon(
                                         imageVector = Icons.Rounded.DeleteOutline,
                                         contentDescription = stringResource(R.string.action_delete),
-                                        tint = RoseExpense
+                                        tint = RoseExpense,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -213,18 +242,35 @@ fun ManageWalletsSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WalletEditorDialog(
+fun WalletEditorSheet(
     initialWallet: WalletEntity?,
     canDelete: Boolean,
     onDismiss: () -> Unit,
-    onSave: (id: Long, name: String, type: WalletType, balance: Long, accentHex: Long, iconKey: String) -> Unit,
+    onSave: (
+        id: Long,
+        name: String,
+        type: WalletType,
+        balance: Long,
+        accentHex: Long,
+        iconKey: String,
+        accountNumber: String
+    ) -> Unit,
     onDelete: ((WalletEntity) -> Unit)? = null
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     var name by remember(initialWallet) { mutableStateOf(initialWallet?.name ?: "") }
     var selectedType by remember(initialWallet) { mutableStateOf(initialWallet?.walletType ?: WalletType.BANK) }
     var selectedBank by remember(initialWallet) {
         mutableStateOf(initialWallet?.iconKey?.let { IndonesianBankCatalog.findByIconKey(it) })
+    }
+    var selectedEWallet by remember(initialWallet) {
+        mutableStateOf(initialWallet?.iconKey?.let { IndonesianEWalletCatalog.findByIconKey(it) })
+    }
+    var accountNumber by remember(initialWallet) {
+        mutableStateOf(initialWallet?.accountNumber ?: "")
     }
     var balanceText by remember(initialWallet) {
         mutableStateOf(
@@ -238,9 +284,13 @@ fun WalletEditorDialog(
     }
     var nameError by remember { mutableStateOf(false) }
     var showBankPicker by remember { mutableStateOf(false) }
+    var showEWalletPicker by remember { mutableStateOf(false) }
 
     val quickPopularBanks = remember {
         IndonesianBankCatalog.allBanks.filter { it.isPopular }.take(10)
+    }
+    val quickPopularEWallets = remember {
+        IndonesianEWalletCatalog.allEWallets.filter { it.isPopular }
     }
 
     val applySelectedBank: (IndonesianBank) -> Unit = { bank ->
@@ -256,332 +306,560 @@ fun WalletEditorDialog(
         selectedColorHex = bank.brandHex
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = VelvetSurface,
-        titleContentColor = SilverInk,
-        textContentColor = MoonlightSilver,
-        shape = RoundedCornerShape(24.dp),
-        title = {
-            Text(
-                text = if (initialWallet == null) "Tambah Dompet Baru" else "Ubah Dompet",
-                style = MaterialTheme.typography.titleLarge
+    val applySelectedEWallet: (IndonesianEWallet) -> Unit = { ew ->
+        val previousEWalletName = selectedEWallet?.name
+        val shouldAutoFillName = !ew.isOther && (
+            name.isBlank() ||
+                name.equals("E-Wallet", ignoreCase = true) ||
+                (previousEWalletName != null && name.equals(previousEWalletName, ignoreCase = true))
             )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+        selectedEWallet = ew
+        if (shouldAutoFillName) {
+            name = ew.name
+            nameError = false
+        }
+        selectedColorHex = ew.brandHex
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = BrutalCanvas,
+        contentColor = BrutalInk,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // 1. Jenis Dompet Selector
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Jenis Dompet",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MutedSilver
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Text(
+                    text = if (initialWallet == null) "Tambah Dompet Baru" else "Ubah Dompet",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = BrutalInk
+                )
+                if (initialWallet != null && canDelete && onDelete != null) {
+                    IconButton(
+                        onClick = { onDelete(initialWallet) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("wallet_dialog_delete_button")
                     ) {
-                        WalletType.entries.forEach { wType ->
-                            val selected = selectedType == wType
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = RoseExpense
+                        )
+                    }
+                }
+            }
+
+            // 1. Neo-Brutalist 3-Way Segmented Wallet Type Bar
+            val segShape = RoundedCornerShape(12.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(segShape)
+                    .background(BrutalWhite)
+                    .border(BrutalTokens.BorderCard, BrutalInk, segShape)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    WalletType.entries.forEach { wType ->
+                        val selected = selectedType == wType
+                        val label = when (wType) {
+                            WalletType.CASH -> "Tunai"
+                            WalletType.BANK -> "Bank"
+                            WalletType.EWALLET -> "E-Wallet"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (selected) BrutalYellow else Color.Transparent)
+                                .border(
+                                    width = if (selected) BrutalTokens.BorderControl else 0.dp,
+                                    color = if (selected) BrutalInk else Color.Transparent,
+                                    shape = RoundedCornerShape(9.dp)
+                                )
+                                .clickable {
                                     selectedType = wType
-                                    if (wType != WalletType.BANK) {
-                                        selectedBank = null
-                                    }
-                                },
-                                label = {
-                                    Text(
-                                        text = when (wType) {
-                                            WalletType.CASH -> "Tunai"
-                                            WalletType.BANK -> "Bank"
-                                            WalletType.EWALLET -> "E-Wallet"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = CrimsonContainer,
-                                    selectedLabelColor = CrimsonGlow
-                                ),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) CrimsonGlow else HairlineBorder
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("wallet_type_${wType.name.lowercase()}")
+                                    if (wType != WalletType.BANK) selectedBank = null
+                                    if (wType != WalletType.EWALLET) selectedEWallet = null
+                                    if (wType == WalletType.CASH) accountNumber = ""
+                                }
+                                .minimumInteractiveComponentSize()
+                                .testTag("wallet_type_${wType.name.lowercase()}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) BrutalInk else MutedSilver,
+                                maxLines = 1
                             )
                         }
                     }
                 }
+            }
 
-                // 2. Indonesian Bank Picker (when jenis = Rekening Bank)
-                if (selectedType == WalletType.BANK) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Pilih Bank di Indonesia",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MutedSilver
-                        )
+            // 2A. Indonesian Bank Picker (Clean — No Bank Codes!)
+            if (selectedType == WalletType.BANK) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Pilih Bank di Indonesia",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = BrutalInk
+                    )
 
-                        Surface(
-                            onClick = { showBankPicker = true },
-                            shape = RoundedCornerShape(16.dp),
-                            color = ElevatedSlate,
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = selectedBank?.let { Color(it.brandHex).copy(alpha = 0.65f) } ?: CrimsonGlow.copy(alpha = 0.55f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("open_bank_picker_button")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val currentBank = selectedBank
-                                if (currentBank != null) {
-                                    BankLogoBadge(bank = currentBank, size = 38.dp)
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = currentBank.shortName,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = SilverInk,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${currentBank.fullName} • ${currentBank.code}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MutedSilver,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(CrimsonContainer),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AccountBalance,
-                                            contentDescription = null,
-                                            tint = CrimsonGlow,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Pilih dari ${IndonesianBankCatalog.allBanks.size} Bank Indonesia",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = SilverInk
-                                        )
-                                        Text(
-                                            text = "BUMN, Swasta, Digital, Syariah, BPD & Asing",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MutedSilver
-                                        )
-                                    }
-                                }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = "Buka daftar bank",
-                                    tint = MoonlightSilver
-                                )
-                            }
-                        }
-
-                        // Quick Popular Banks Strip
+                    VlynciaSurfaceCard(
+                        onClick = { showBankPicker = true },
+                        containerColor = BrutalWhite,
+                        shadowOffset = BrutalTokens.ShadowMedium,
+                        cornerRadius = 12.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("open_bank_picker_button")
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            quickPopularBanks.forEach { bank ->
-                                val isPicked = selectedBank?.id == bank.id
-                                Surface(
-                                    onClick = { applySelectedBank(bank) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isPicked) CrimsonContainer else ElevatedSlate,
-                                    border = BorderStroke(
-                                        width = if (isPicked) 1.25.dp else 1.dp,
-                                        color = if (isPicked) CrimsonGlow else HairlineBorder
-                                    ),
-                                    modifier = Modifier.testTag("quick_bank_${bank.id}")
+                            val currentBank = selectedBank
+                            if (currentBank != null) {
+                                BankLogoBadge(bank = currentBank, size = 40.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        BankLogoBadge(bank = bank, size = 22.dp)
-                                        Text(
-                                            text = bank.shortName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isPicked) SilverInk else MoonlightSilver,
-                                            maxLines = 1
-                                        )
-                                    }
+                                    Text(
+                                        text = currentBank.shortName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = BrutalInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = currentBank.fullName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MutedSilver,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(BrutalYellow)
+                                        .border(BrutalTokens.BorderControl, BrutalInk, RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AccountBalance,
+                                        contentDescription = null,
+                                        tint = BrutalInk,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "Pilih dari ${IndonesianBankCatalog.allBanks.size} Bank Indonesia",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = BrutalInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "BUMN, Swasta, Digital, Syariah, BPD & Asing",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MutedSilver,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Buka daftar bank",
+                                tint = BrutalInk
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        quickPopularBanks.forEach { bank ->
+                            val isPicked = selectedBank?.id == bank.id
                             Surface(
-                                onClick = { showBankPicker = true },
-                                shape = RoundedCornerShape(12.dp),
-                                color = CrimsonContainer.copy(alpha = 0.65f),
-                                border = BorderStroke(1.dp, CrimsonGlow.copy(alpha = 0.6f)),
-                                modifier = Modifier.testTag("quick_bank_all")
+                                onClick = { applySelectedBank(bank) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isPicked) BrutalYellow else BrutalWhite,
+                                border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
+                                modifier = Modifier.testTag("quick_bank_${bank.id}")
                             ) {
-                                Text(
-                                    text = "Semua (${IndonesianBankCatalog.allBanks.size})…",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = CrimsonGlow,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    BankLogoBadge(bank = bank, size = 22.dp)
+                                    Text(
+                                        text = bank.shortName,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = BrutalInk,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                        Surface(
+                            onClick = { showBankPicker = true },
+                            shape = RoundedCornerShape(10.dp),
+                            color = CrimsonPrimary,
+                            border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
+                            modifier = Modifier.testTag("quick_bank_all")
+                        ) {
+                            Text(
+                                text = "Semua (${IndonesianBankCatalog.allBanks.size})…",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = BrutalWhite,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2B. Indonesian E-Wallet Picker (Searchable + Brand Icons)
+            if (selectedType == WalletType.EWALLET) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Pilih E-Wallet di Indonesia",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = BrutalInk
+                    )
+
+                    VlynciaSurfaceCard(
+                        onClick = { showEWalletPicker = true },
+                        containerColor = BrutalWhite,
+                        shadowOffset = BrutalTokens.ShadowMedium,
+                        cornerRadius = 12.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("open_ewallet_picker_button")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val currentEW = selectedEWallet
+                            if (currentEW != null) {
+                                EWalletLogoBadge(eWallet = currentEW, size = 40.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = currentEW.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = BrutalInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = currentEW.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MutedSilver,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(BrutalMintFill)
+                                        .border(BrutalTokens.BorderControl, BrutalInk, RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                                        contentDescription = null,
+                                        tint = BrutalInk,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "Cari & Pilih E-Wallet Indonesia",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = BrutalInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "GoPay, OVO, DANA, ShopeePay, LinkAja, dll.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MutedSilver,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Buka daftar e-wallet",
+                                tint = BrutalInk
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        quickPopularEWallets.forEach { ew ->
+                            val isPicked = selectedEWallet?.id == ew.id
+                            Surface(
+                                onClick = { applySelectedEWallet(ew) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isPicked) BrutalYellow else BrutalWhite,
+                                border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
+                                modifier = Modifier.testTag("quick_ewallet_${ew.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    EWalletLogoBadge(eWallet = ew, size = 22.dp)
+                                    Text(
+                                        text = ew.name,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = BrutalInk,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                        Surface(
+                            onClick = { showEWalletPicker = true },
+                            shape = RoundedCornerShape(10.dp),
+                            color = CrimsonPrimary,
+                            border = BorderStroke(BrutalTokens.BorderControl, BrutalInk),
+                            modifier = Modifier.testTag("quick_ewallet_all")
+                        ) {
+                            Text(
+                                text = "Semua (${IndonesianEWalletCatalog.allEWallets.size})…",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = BrutalWhite,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. Wallet Name Input
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    nameError = false
+                },
+                label = {
+                    Text(
+                        when (selectedType) {
+                            WalletType.BANK -> "Nama Rekening (mis. BCA Utama)"
+                            WalletType.EWALLET -> "Nama E-Wallet (mis. GoPay Pribadi)"
+                            WalletType.CASH -> "Nama Dompet (mis. Dompet Tunai)"
+                        }
+                    )
+                },
+                singleLine = true,
+                isError = nameError,
+                supportingText = if (nameError) {
+                    { Text("Nama dompet wajib diisi") }
+                } else null,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = BrutalWhite,
+                    unfocusedContainerColor = BrutalWhite,
+                    focusedBorderColor = BrutalInk,
+                    unfocusedBorderColor = BrutalInk,
+                    focusedLabelColor = BrutalInk,
+                    cursorColor = CrimsonPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("wallet_name_input")
+            )
+
+            // 4. Account Number / Phone Number Input (Right below Name for Bank & E-Wallet)
+            if (selectedType == WalletType.BANK || selectedType == WalletType.EWALLET) {
+                OutlinedTextField(
+                    value = accountNumber,
+                    onValueChange = { raw ->
+                        accountNumber = raw.filter { it.isDigit() }.take(24)
+                    },
+                    label = {
+                        Text(
+                            if (selectedType == WalletType.BANK) {
+                                "Nomor Rekening"
+                            } else {
+                                "Nomor HP / Nomor Akun"
+                            }
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            if (selectedType == WalletType.BANK) {
+                                "Masukkan nomor rekening Anda…"
+                            } else {
+                                "Mis. 081234567890"
+                            },
+                            color = MutedSilver
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (selectedType == WalletType.EWALLET) {
+                            KeyboardType.Phone
+                        } else {
+                            KeyboardType.Number
+                        }
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = BrutalWhite,
+                        unfocusedContainerColor = BrutalWhite,
+                        focusedBorderColor = BrutalInk,
+                        unfocusedBorderColor = BrutalInk,
+                        focusedLabelColor = BrutalInk,
+                        cursorColor = CrimsonPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("wallet_account_number_input")
+                )
+            }
+
+            // 5. Balance Input
+            OutlinedTextField(
+                value = balanceText,
+                onValueChange = { input ->
+                    balanceText = CurrencyFormatter.formatInputGrouping(input)
+                },
+                label = { Text(if (initialWallet == null) "Saldo Awal (Rp)" else "Saldo Saat Ini (Rp)") },
+                prefix = { Text("Rp ", style = MonoBodyStyle.copy(fontWeight = FontWeight.Bold), color = BrutalInk) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = BrutalWhite,
+                    unfocusedContainerColor = BrutalWhite,
+                    focusedBorderColor = BrutalInk,
+                    unfocusedBorderColor = BrutalInk,
+                    focusedLabelColor = BrutalInk,
+                    cursorColor = CrimsonPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("wallet_balance_input")
+            )
+
+            // 6. Accent Color Picker
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Warna Aksen",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BrutalInk
+                )
+                val paletteOptions = remember(selectedBank, selectedEWallet) {
+                    val base = IconCatalog.accentPalette.toMutableList()
+                    val brandHex = selectedBank?.brandHex ?: selectedEWallet?.brandHex
+                    if (brandHex != null && brandHex !in base) base.add(0, brandHex)
+                    base
+                }
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    paletteOptions.forEach { hex ->
+                        val color = Color(hex)
+                        val isSelected = selectedColorHex == hex
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = if (isSelected) 3.dp else 2.dp,
+                                    color = BrutalInk,
+                                    shape = CircleShape
+                                )
+                                .clickable { selectedColorHex = hex },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = BrutalWhite,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     }
                 }
-
-                // 3. Wallet Name
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = {
-                        name = it
-                        nameError = false
-                    },
-                    label = {
-                        Text(
-                            when (selectedType) {
-                                WalletType.BANK -> "Nama Rekening (mis. BCA Utama)"
-                                WalletType.EWALLET -> "Nama E-Wallet (mis. GoPay, DANA)"
-                                WalletType.CASH -> "Nama Dompet (mis. Dompet Tunai)"
-                            }
-                        )
-                    },
-                    singleLine = true,
-                    isError = nameError,
-                    supportingText = if (nameError) {
-                        { Text("Nama dompet wajib diisi") }
-                    } else null,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CrimsonGlow,
-                        unfocusedBorderColor = HairlineBorder,
-                        focusedLabelColor = CrimsonGlow,
-                        cursorColor = CrimsonGlow
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("wallet_name_input")
-                )
-
-                // 4. Balance Input
-                OutlinedTextField(
-                    value = balanceText,
-                    onValueChange = { input ->
-                        balanceText = CurrencyFormatter.formatInputGrouping(input)
-                    },
-                    label = { Text(if (initialWallet == null) "Saldo Awal (Rp)" else "Saldo Saat Ini (Rp)") },
-                    prefix = { Text("Rp ", style = MonoBodyStyle, color = MoonlightSilver) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CrimsonGlow,
-                        unfocusedBorderColor = HairlineBorder,
-                        focusedLabelColor = CrimsonGlow,
-                        cursorColor = CrimsonGlow
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("wallet_balance_input")
-                )
-
-                // 5. Accent Color
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Warna Aksen",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MutedSilver
-                    )
-                    val paletteOptions = remember(selectedBank) {
-                        val base = IconCatalog.accentPalette.toMutableList()
-                        selectedBank?.brandHex?.let { brand ->
-                            if (brand !in base) base.add(0, brand)
-                        }
-                        base
-                    }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        paletteOptions.forEach { hex ->
-                            val color = Color(hex)
-                            val isSelected = selectedColorHex == hex
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(color)
-                                    .border(
-                                        width = if (isSelected) 2.5.dp else 0.dp,
-                                        color = if (isSelected) SilverInk else Color.Transparent,
-                                        shape = CircleShape
-                                    )
-                                    .clickable { selectedColorHex = hex },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = SilverInk,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
-        },
-        dismissButton = {
-            Row {
-                if (initialWallet != null && canDelete && onDelete != null) {
-                    TextButton(
-                        onClick = { onDelete(initialWallet) },
-                        modifier = Modifier.testTag("wallet_dialog_delete_button")
-                    ) {
-                        Text(stringResource(R.string.action_delete), color = RoseExpense)
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.action_cancel), color = MutedSilver)
-                }
-            }
-        },
-        confirmButton = {
-            Button(
+
+            // 7. Save CTA
+            BrutalActionButton(
+                text = if (initialWallet == null) "Simpan Dompet" else "Simpan Perubahan",
                 onClick = {
                     if (name.trim().isEmpty()) {
                         nameError = true
                     } else {
-                        val iconKey = if (selectedType == WalletType.BANK && selectedBank != null) {
-                            selectedBank!!.iconKey
-                        } else {
-                            selectedType.defaultIconKey
+                        val iconKey = when {
+                            selectedType == WalletType.BANK && selectedBank != null -> selectedBank!!.iconKey
+                            selectedType == WalletType.EWALLET && selectedEWallet != null -> selectedEWallet!!.iconKey
+                            else -> selectedType.defaultIconKey
                         }
                         onSave(
                             initialWallet?.id ?: 0L,
@@ -589,18 +867,21 @@ fun WalletEditorDialog(
                             selectedType,
                             CurrencyFormatter.parseRupiahInput(balanceText),
                             selectedColorHex,
-                            iconKey
+                            iconKey,
+                            if (selectedType == WalletType.CASH) "" else accountNumber.trim()
                         )
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.testTag("wallet_dialog_save_button")
-            ) {
-                Text(stringResource(R.string.action_save))
-            }
+                containerColor = CrimsonPrimary,
+                contentColor = BrutalWhite,
+                height = 52.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("wallet_dialog_save_button")
+            )
+            Spacer(Modifier.height(8.dp))
         }
-    )
+    }
 
     if (showBankPicker) {
         IndonesianBankPickerSheet(
@@ -609,6 +890,17 @@ fun WalletEditorDialog(
             onSelectBank = { bank ->
                 applySelectedBank(bank)
                 showBankPicker = false
+            }
+        )
+    }
+
+    if (showEWalletPicker) {
+        IndonesianEWalletPickerSheet(
+            selectedEWalletId = selectedEWallet?.id,
+            onDismiss = { showEWalletPicker = false },
+            onSelectEWallet = { ew ->
+                applySelectedEWallet(ew)
+                showEWalletPicker = false
             }
         )
     }
