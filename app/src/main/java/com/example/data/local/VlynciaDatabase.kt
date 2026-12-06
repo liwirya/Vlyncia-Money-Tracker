@@ -18,7 +18,7 @@ import com.example.data.model.WalletEntity
         BudgetEntity::class,
         SavingsGoalEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class VlynciaDatabase : RoomDatabase() {
@@ -43,6 +43,12 @@ abstract class VlynciaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN customCategoryName TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): VlynciaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -50,7 +56,7 @@ abstract class VlynciaDatabase : RoomDatabase() {
                     VlynciaDatabase::class.java,
                     "vlyncia_money_tracker.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

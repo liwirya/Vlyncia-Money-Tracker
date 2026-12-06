@@ -10,10 +10,15 @@ val BrutalSandDark = Color(0xFFE3DAC9)
 val BrutalInk = Color(0xFF121212)
 
 val BrutalYellow = Color(0xFFFFD84D)
+val BrutalYellowSoft = Color(0xFFFFF6CC)
 val BrutalMintFill = Color(0xFF34E59B)
+val BrutalMintSoft = Color(0xFFDCFCEB)
 val BrutalBlueFill = Color(0xFF6EC0FF)
+val BrutalBlueSoft = Color(0xFFDFF0FF)
 val BrutalLilacFill = Color(0xFFCBB2FF)
 val BrutalCoralFill = Color(0xFFFF6B86)
+val BrutalRoseSoft = Color(0xFFFFE4EA)
+val BrutalSandSoft = Color(0xFFF6F2E9)
 
 // Semantic Aliases mapped cleanly for Neo-Brutalism across all screens
 val ObsidianVoid = BrutalCanvas

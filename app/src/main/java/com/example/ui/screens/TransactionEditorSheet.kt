@@ -107,6 +107,7 @@ fun TransactionEditorSheet(
         type: TransactionType,
         amount: Long,
         categoryKey: String,
+        customCategoryName: String,
         walletId: Long,
         destinationWalletId: Long?,
         recipientProvider: String,
@@ -134,6 +135,9 @@ fun TransactionEditorSheet(
             initialTransaction?.categoryKey
                 ?: CategoryCatalog.forType(initialTransaction?.transactionType ?: defaultType).first().key
         )
+    }
+    var customCategoryName by remember(initialTransaction) {
+        mutableStateOf(initialTransaction?.customCategoryName ?: "")
     }
     var selectedWalletId by remember(initialTransaction, wallets) {
         mutableLongStateOf(
@@ -517,7 +521,10 @@ fun TransactionEditorSheet(
                         categories.forEach { cat ->
                             val isSelected = selectedCategoryKey == cat.key
                             Surface(
-                                onClick = { selectedCategoryKey = cat.key },
+                                onClick = {
+                                    selectedCategoryKey = cat.key
+                                    validationError = null
+                                },
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (isSelected) BrutalYellow else BrutalWhite,
                                 border = BorderStroke(
@@ -547,6 +554,41 @@ fun TransactionEditorSheet(
                                 }
                             }
                         }
+                    }
+
+                    // Dynamic required input when "Lainnya" is chosen on Expense or Income tab
+                    if (CategoryCatalog.isOtherCategory(selectedCategoryKey)) {
+                        OutlinedTextField(
+                            value = customCategoryName,
+                            onValueChange = {
+                                customCategoryName = it
+                                validationError = null
+                            },
+                            label = { Text("${stringResource(R.string.label_custom_category)} *") },
+                            placeholder = {
+                                Text(
+                                    text = if (selectedType == TransactionType.INCOME) {
+                                        stringResource(R.string.hint_custom_category_income)
+                                    } else {
+                                        stringResource(R.string.hint_custom_category_expense)
+                                    },
+                                    color = MutedSilver
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = BrutalWhite,
+                                unfocusedContainerColor = BrutalWhite,
+                                focusedBorderColor = BrutalInk,
+                                unfocusedBorderColor = BrutalInk,
+                                focusedLabelColor = BrutalInk,
+                                cursorColor = CrimsonPrimary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("tx_custom_category_input")
+                        )
                     }
                 }
             }
@@ -651,6 +693,7 @@ fun TransactionEditorSheet(
                                     selectedType,
                                     amount,
                                     "transfer",
+                                    "",
                                     selectedWalletId,
                                     destinationWalletId?.takeIf { it != selectedWalletId },
                                     selectedDestBank!!.shortName,
@@ -674,6 +717,7 @@ fun TransactionEditorSheet(
                                     selectedType,
                                     amount,
                                     "transfer",
+                                    "",
                                     selectedWalletId,
                                     destinationWalletId?.takeIf { it != selectedWalletId },
                                     selectedDestEWallet!!.name,
@@ -696,6 +740,7 @@ fun TransactionEditorSheet(
                                     selectedType,
                                     amount,
                                     "transfer",
+                                    "",
                                     selectedWalletId,
                                     destId,
                                     "",
@@ -706,12 +751,19 @@ fun TransactionEditorSheet(
                                 )
                             }
                         }
+                        CategoryCatalog.isOtherCategory(selectedCategoryKey) && customCategoryName.trim().isEmpty() -> {
+                            validationError = "Keterangan / Nama Kategori Lainnya wajib diisi"
+                        }
                         else -> {
+                            val resolvedCustomCat = if (CategoryCatalog.isOtherCategory(selectedCategoryKey)) {
+                                customCategoryName.trim()
+                            } else ""
                             onSave(
                                 initialTransaction?.id ?: 0L,
                                 selectedType,
                                 amount,
                                 selectedCategoryKey,
+                                resolvedCustomCat,
                                 selectedWalletId,
                                 null,
                                 "",

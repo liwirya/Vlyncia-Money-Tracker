@@ -69,6 +69,7 @@ data class TransactionEntity(
     val type: String, // TransactionType.name
     val amount: Long,
     val categoryKey: String,
+    val customCategoryName: String = "",
     val walletId: Long,
     val destinationWalletId: Long? = null,
     val recipientProvider: String = "",
@@ -80,6 +81,13 @@ data class TransactionEntity(
 ) {
     val transactionType: TransactionType
         get() = TransactionType.entries.firstOrNull { it.name == type } ?: TransactionType.EXPENSE
+
+    fun displayCategoryLabel(): String {
+        if (CategoryCatalog.isOtherCategory(categoryKey) && customCategoryName.isNotBlank()) {
+            return customCategoryName.trim()
+        }
+        return CategoryCatalog.find(categoryKey).label
+    }
 }
 
 @Entity(
@@ -135,7 +143,7 @@ object CategoryCatalog {
         CategoryMeta("freelance", "Freelance", TransactionType.INCOME, Icons.Rounded.Work, Color(0xFF34D399)),
         CategoryMeta("bonus", "Bonus & THR", TransactionType.INCOME, Icons.Rounded.CardGiftcard, Color(0xFFFBBF24)),
         CategoryMeta("investment", "Investasi", TransactionType.INCOME, Icons.Rounded.TrendingUp, Color(0xFF38BDF8)),
-        CategoryMeta("other_income", "Pemasukan Lain", TransactionType.INCOME, Icons.Rounded.MoreHoriz, Color(0xFF94A3B8))
+        CategoryMeta("other_income", "Lainnya", TransactionType.INCOME, Icons.Rounded.MoreHoriz, Color(0xFF94A3B8))
     )
 
     val transferCategory = CategoryMeta(
@@ -148,6 +156,9 @@ object CategoryCatalog {
 
     private val byKey: Map<String, CategoryMeta> =
         (expenseCategories + incomeCategories + transferCategory).associateBy { it.key }
+
+    fun isOtherCategory(key: String): Boolean =
+        key == "other_expense" || key == "other_income"
 
     fun find(key: String): CategoryMeta =
         byKey[key] ?: expenseCategories.last()

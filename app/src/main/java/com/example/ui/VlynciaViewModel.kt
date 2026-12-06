@@ -89,6 +89,7 @@ data class VlynciaUiState(
     val monthlyIncome: Long = 0L,
     val monthlyExpense: Long = 0L,
     val recentTransactions: List<TransactionEntity> = emptyList(),
+    val allTransactions: List<TransactionEntity> = emptyList(),
     val searchQuery: String = "",
     val selectedTypeFilter: TransactionType? = null,
     val selectedWalletFilterId: Long? = null,
@@ -221,6 +222,7 @@ class VlynciaViewModel(
                 tx.destinationWalletId == filters.walletFilterId
             val matchesQuery = queryLower.isEmpty() ||
                 tx.note.lowercase().contains(queryLower) ||
+                tx.displayCategoryLabel().lowercase().contains(queryLower) ||
                 CategoryCatalog.find(tx.categoryKey).label.lowercase().contains(queryLower)
             matchesType && matchesWallet && matchesQuery
         }
@@ -245,14 +247,31 @@ class VlynciaViewModel(
                 )
             }
 
-        val expenseByCategory = data.monthTxs
+        val expenseByCategoryKey = data.monthTxs
             .filter { it.transactionType == TransactionType.EXPENSE }
             .groupBy { it.categoryKey }
-        val expenseBreakdown = expenseByCategory.entries
-            .map { (catKey, list) ->
+
+        val expenseBreakdown = data.monthTxs
+            .filter { it.transactionType == TransactionType.EXPENSE }
+            .groupBy { tx ->
+                if (CategoryCatalog.isOtherCategory(tx.categoryKey) && tx.customCategoryName.isNotBlank()) {
+                    "${tx.categoryKey}::${tx.customCategoryName.trim().lowercase()}"
+                } else {
+                    tx.categoryKey
+                }
+            }
+            .entries
+            .map { (_, list) ->
+                val sample = list.first()
+                val baseMeta = CategoryCatalog.find(sample.categoryKey)
+                val resolvedMeta = if (CategoryCatalog.isOtherCategory(sample.categoryKey) && sample.customCategoryName.isNotBlank()) {
+                    baseMeta.copy(label = sample.customCategoryName.trim())
+                } else {
+                    baseMeta
+                }
                 val sum = list.sumOf { it.amount }
                 CategoryBreakdownItem(
-                    category = CategoryCatalog.find(catKey),
+                    category = resolvedMeta,
                     amount = sum,
                     percentage = if (monthlyExpense > 0L) (sum.toFloat() / monthlyExpense.toFloat()) else 0f,
                     transactionCount = list.size
@@ -260,14 +279,27 @@ class VlynciaViewModel(
             }
             .sortedByDescending { it.amount }
 
-        val incomeByCategory = data.monthTxs
+        val incomeBreakdown = data.monthTxs
             .filter { it.transactionType == TransactionType.INCOME }
-            .groupBy { it.categoryKey }
-        val incomeBreakdown = incomeByCategory.entries
-            .map { (catKey, list) ->
+            .groupBy { tx ->
+                if (CategoryCatalog.isOtherCategory(tx.categoryKey) && tx.customCategoryName.isNotBlank()) {
+                    "${tx.categoryKey}::${tx.customCategoryName.trim().lowercase()}"
+                } else {
+                    tx.categoryKey
+                }
+            }
+            .entries
+            .map { (_, list) ->
+                val sample = list.first()
+                val baseMeta = CategoryCatalog.find(sample.categoryKey)
+                val resolvedMeta = if (CategoryCatalog.isOtherCategory(sample.categoryKey) && sample.customCategoryName.isNotBlank()) {
+                    baseMeta.copy(label = sample.customCategoryName.trim())
+                } else {
+                    baseMeta
+                }
                 val sum = list.sumOf { it.amount }
                 CategoryBreakdownItem(
-                    category = CategoryCatalog.find(catKey),
+                    category = resolvedMeta,
                     amount = sum,
                     percentage = if (monthlyIncome > 0L) (sum.toFloat() / monthlyIncome.toFloat()) else 0f,
                     transactionCount = list.size
@@ -349,7 +381,7 @@ class VlynciaViewModel(
             (((monthlyIncome - monthlyExpense).toDouble() / monthlyIncome.toDouble()) * 100.0).toInt()
         } else null
 
-        val spentMap = expenseByCategory.mapValues { (_, list) -> list.sumOf { it.amount } }
+        val spentMap = expenseByCategoryKey.mapValues { (_, list) -> list.sumOf { it.amount } }
         val budgetItems = data.monthBudgets
             .map { budget ->
                 BudgetProgressItem(
@@ -369,6 +401,7 @@ class VlynciaViewModel(
             monthlyIncome = monthlyIncome,
             monthlyExpense = monthlyExpense,
             recentTransactions = data.monthTxs.take(5),
+            allTransactions = data.allTxs,
             searchQuery = filters.searchQuery,
             selectedTypeFilter = filters.typeFilter,
             selectedWalletFilterId = filters.walletFilterId,
@@ -444,11 +477,16 @@ class VlynciaViewModel(
         _selectedWalletFilterId.value = walletId
     }
 
+    fun showSnackbar(message: String) {
+        _snackbarMessages.tryEmit(message)
+    }
+
     fun saveTransaction(
         existingId: Long,
         type: TransactionType,
         amount: Long,
         categoryKey: String,
+        customCategoryName: String = "",
         walletId: Long,
         destinationWalletId: Long?,
         recipientProvider: String = "",
@@ -459,11 +497,16 @@ class VlynciaViewModel(
     ) {
         if (amount <= 0L) return
         viewModelScope.launch {
+            val resolvedCategoryKey = if (type == TransactionType.TRANSFER) "transfer" else categoryKey
+            val resolvedCustomCategory = if (type != TransactionType.TRANSFER && CategoryCatalog.isOtherCategory(resolvedCategoryKey)) {
+                customCategoryName.trim()
+            } else ""
             val entity = TransactionEntity(
                 id = existingId,
                 type = type.name,
                 amount = amount,
-                categoryKey = if (type == TransactionType.TRANSFER) "transfer" else categoryKey,
+                categoryKey = resolvedCategoryKey,
+                customCategoryName = resolvedCustomCategory,
                 walletId = walletId,
                 destinationWalletId = if (type == TransactionType.TRANSFER) destinationWalletId else null,
                 recipientProvider = if (type == TransactionType.TRANSFER) recipientProvider.trim() else "",

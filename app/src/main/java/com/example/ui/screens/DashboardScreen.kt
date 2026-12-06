@@ -71,6 +71,7 @@ import com.example.ui.components.VlynciaSurfaceCard
 import com.example.ui.components.WalletIconBadge
 import com.example.ui.components.brutalShadow
 import com.example.ui.theme.BrutalBlueFill
+import com.example.ui.theme.BrutalBlueSoft
 import com.example.ui.theme.BrutalInk
 import com.example.ui.theme.BrutalMintFill
 import com.example.ui.theme.BrutalSand
@@ -235,7 +236,7 @@ fun DashboardScreen(
                     QuickActionTile(
                         label = "Transfer",
                         icon = Icons.Rounded.SwapHoriz,
-                        tileBg = BrutalBlueFill.copy(alpha = 0.32f),
+                        tileBg = BrutalBlueSoft,
                         badgeBg = BrutalBlueFill,
                         iconTint = BrutalInk,
                         onClick = { onQuickAddClick(TransactionType.TRANSFER) },

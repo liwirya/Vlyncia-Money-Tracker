@@ -85,6 +85,25 @@ object DateTimeHelper {
 
     fun yearFromMonthKey(monthKey: String): Int = parseMonthKey(monthKey).first
 
+    fun yearAndMonthFromKey(monthKey: String): Pair<Int, Int> = parseMonthKey(monthKey)
+
+    fun monthKeyOf(year: Int, month: Int): String =
+        String.format(Locale.US, "%04d-%02d", year.coerceIn(2000, 2100), month.coerceIn(1, 12))
+
+    fun monthNameFull(month: Int): String =
+        monthNamesFull.getOrElse(month.coerceIn(1, 12) - 1) { "Januari" }
+
+    fun monthNameShort(month: Int): String =
+        monthNamesShort.getOrElse(month.coerceIn(1, 12) - 1) { "Jan" }
+
+    fun formatMonthRange(startMonthKey: String, endMonthKey: String): String {
+        return if (startMonthKey == endMonthKey) {
+            formatMonthFull(startMonthKey)
+        } else {
+            "${formatMonthFull(startMonthKey)} – ${formatMonthFull(endMonthKey)}"
+        }
+    }
+
     fun monthKeysForYear(year: Int): List<String> =
         (1..12).map { month -> String.format(Locale.US, "%04d-%02d", year, month) }
 
@@ -233,6 +252,17 @@ object DateTimeHelper {
         val month = monthNamesFull.getOrElse(cal.get(Calendar.MONTH)) { "" }
         val year = cal.get(Calendar.YEAR)
         return "$day $month $year"
+    }
+
+    fun formatShortDate(millis: Long): String {
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        return String.format(
+            Locale.US,
+            "%02d/%02d/%04d",
+            cal.get(Calendar.DAY_OF_MONTH),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.YEAR)
+        )
     }
 
     fun formatTime(millis: Long): String {

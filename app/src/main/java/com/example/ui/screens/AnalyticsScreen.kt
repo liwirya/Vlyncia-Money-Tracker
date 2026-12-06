@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
@@ -50,12 +53,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -85,8 +90,10 @@ import com.example.ui.theme.BrutalCanvas
 import com.example.ui.theme.BrutalInk
 import com.example.ui.theme.BrutalMintFill
 import com.example.ui.theme.BrutalSand
+import com.example.ui.theme.BrutalSandSoft
 import com.example.ui.theme.BrutalWhite
 import com.example.ui.theme.BrutalYellow
+import com.example.ui.theme.BrutalYellowSoft
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldIncome
@@ -98,6 +105,11 @@ import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.RoseExpense
 import com.example.util.CurrencyFormatter
 import com.example.util.DateTimeHelper
+import com.example.util.PdfReportConfig
+import com.example.util.PdfReportGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AnalyticsScreen(
@@ -111,9 +123,13 @@ fun AnalyticsScreen(
     onToggleComparisonYear: (Int) -> Unit,
     onSetComparisonYears: (Set<Int>) -> Unit,
     onAddTransactionClick: () -> Unit,
+    onExportMessage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBackToHome)
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var showIncomeBreakdown by remember { mutableStateOf(false) }
     var highlightedCategoryIndex by remember(state.selectedMonthKey, showIncomeBreakdown) {
@@ -121,6 +137,34 @@ fun AnalyticsScreen(
     }
     var sixMonthChartType by remember { mutableStateOf(TrendChartType.BAR) }
     var showYearlyFilterDialog by remember { mutableStateOf(false) }
+    var showPdfExportDialog by remember { mutableStateOf(false) }
+    var pendingPdfConfig by remember { mutableStateOf<PdfReportConfig?>(null) }
+    var isExportingPdf by remember { mutableStateOf(false) }
+
+    val pdfSaverLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val config = pendingPdfConfig
+        pendingPdfConfig = null
+        if (uri == null || config == null) {
+            isExportingPdf = false
+            return@rememberLauncherForActivityResult
+        }
+        isExportingPdf = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                PdfReportGenerator.writeToUri(context, uri, config)
+            }
+            isExportingPdf = false
+            showPdfExportDialog = false
+            if (result.isSuccess) {
+                onExportMessage("Laporan PDF berhasil disimpan!")
+            } else {
+                onExportMessage("Gagal menyimpan laporan PDF. Coba lagi.")
+            }
+        }
+    }
+
     var focusedComparisonYear by remember(state.selectedAnalyticsYear, state.selectedComparisonYears) {
         val defaultYear = if (state.selectedAnalyticsYear in state.selectedComparisonYears) {
             state.selectedAnalyticsYear
@@ -706,6 +750,115 @@ fun AnalyticsScreen(
                 }
             }
         }
+
+        // =====================================================================
+        // BAGIAN PALING BAWAH: EXPORT LAPORAN KEUANGAN KE PDF
+        // =====================================================================
+        item {
+            VlynciaSurfaceCard(
+                containerColor = BrutalYellowSoft,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("analytics_section_export_pdf")
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(CrimsonPrimary)
+                                .border(BrutalTokens.BorderCard, BrutalInk, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PictureAsPdf,
+                                contentDescription = stringResource(R.string.action_export_pdf),
+                                tint = BrutalWhite,
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.analytics_export_pdf_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = BrutalInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(BrutalWhite)
+                                        .border(1.25.dp, BrutalInk, RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "A4 PDF",
+                                        style = MonoSmallStyle.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        ),
+                                        color = BrutalInk
+                                    )
+                                }
+                            }
+                            Text(
+                                text = stringResource(R.string.analytics_export_pdf_desc),
+                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                                color = MutedSilver
+                            )
+                        }
+                    }
+
+                    val exportBtnShape = RoundedCornerShape(12.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .brutalShadow(cornerRadius = 12.dp, shadowOffset = 3.dp)
+                            .clip(exportBtnShape)
+                            .background(CrimsonPrimary)
+                            .border(BrutalTokens.BorderCard, BrutalInk, exportBtnShape)
+                            .clickable { showPdfExportDialog = true }
+                            .padding(vertical = 14.dp)
+                            .testTag("analytics_export_pdf_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PictureAsPdf,
+                                contentDescription = null,
+                                tint = BrutalWhite,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.action_export_pdf),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = BrutalWhite
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showYearlyFilterDialog) {
@@ -719,6 +872,28 @@ fun AnalyticsScreen(
                     onSelectAnalyticsYear(latest)
                 }
                 showYearlyFilterDialog = false
+            }
+        )
+    }
+
+    if (showPdfExportDialog) {
+        PdfExportConfigDialog(
+            defaultMonthKey = state.selectedMonthKey,
+            defaultYear = state.selectedAnalyticsYear,
+            allTransactions = state.allTransactions,
+            isExporting = isExportingPdf,
+            onDismiss = { showPdfExportDialog = false },
+            onConfirmExport = { ownerName, startKey, endKey, filteredTxs ->
+                val config = PdfReportConfig(
+                    ownerName = ownerName,
+                    startMonthKey = startKey,
+                    endMonthKey = endKey,
+                    transactions = filteredTxs,
+                    walletsById = state.walletsById
+                )
+                pendingPdfConfig = config
+                val fileName = PdfReportGenerator.suggestedFileName(ownerName, startKey, endKey)
+                pdfSaverLauncher.launch(fileName)
             }
         )
     }
@@ -873,7 +1048,7 @@ private fun MiniStatTile(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(BrutalSand.copy(alpha = 0.6f))
+            .background(BrutalSandSoft)
             .border(BrutalTokens.BorderControl, BrutalInk, shape)
             .padding(horizontal = 11.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -935,7 +1110,7 @@ private fun CategoryBreakdownRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (highlighted) BrutalYellow else BrutalSand.copy(alpha = 0.5f))
+            .background(if (highlighted) BrutalYellow else BrutalSandSoft)
             .border(BrutalTokens.BorderControl, BrutalInk, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 11.dp),
@@ -1007,7 +1182,7 @@ private fun YearlyBreakdownCard(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(12.dp)
-    val bgColor = if (isSelected) BrutalYellow.copy(alpha = 0.28f) else BrutalSand.copy(alpha = 0.45f)
+    val bgColor = if (isSelected) BrutalYellowSoft else BrutalSandSoft
 
     val savingsRateBg = when {
         item.savingsRatePercent == null -> BrutalSand

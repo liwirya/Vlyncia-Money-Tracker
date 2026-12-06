@@ -127,6 +127,7 @@ fun VlynciaSurfaceCard(
                 shadowColor = borderColor
             )
             .clip(shape)
+            .background(BrutalWhite)
             .background(containerColor)
             .border(borderWidth, borderColor, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -154,6 +155,7 @@ fun BrutalActionButton(
             .brutalShadow(cornerRadius = BrutalTokens.RadiusButton, shadowOffset = shadowOffset)
             .height(height)
             .clip(shape)
+            .background(BrutalWhite)
             .background(containerColor)
             .border(BrutalTokens.BorderCard, BrutalInk, shape)
             .clickable(onClick = onClick),
@@ -488,6 +490,7 @@ fun TransactionRowItem(
     modifier: Modifier = Modifier
 ) {
     val category = CategoryCatalog.find(transaction.categoryKey)
+    val categoryTitle = transaction.displayCategoryLabel()
     val sourceWallet = walletsById[transaction.walletId]?.name ?: "Dompet"
     val destWallet = transaction.destinationWalletId?.let { walletsById[it]?.name }
     val subtitle = buildString {
@@ -553,7 +556,7 @@ fun TransactionRowItem(
         ) {
             Icon(
                 imageVector = category.icon,
-                contentDescription = category.label,
+                contentDescription = categoryTitle,
                 tint = BrutalInk,
                 modifier = Modifier.size(19.dp)
             )
@@ -564,7 +567,7 @@ fun TransactionRowItem(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
-                text = category.label,
+                text = categoryTitle,
                 style = MaterialTheme.typography.titleSmall,
                 color = BrutalInk,
                 maxLines = 1,

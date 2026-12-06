@@ -9,6 +9,7 @@
     <string name="nav_transactions">Transaksi</string>
     <string name="nav_analytics">Statistik</string>
     <string name="nav_plan">Rencana</string>
+    <string name="nav_info">Info</string>
 
     <!-- Common Actions -->
     <string name="action_add_transaction">Catat Transaksi</string>
@@ -46,6 +47,9 @@
     <string name="label_source_wallet">Dompet Asal</string>
     <string name="label_destination_wallet">Dompet Tujuan</string>
     <string name="label_select_category">Pilih Kategori</string>
+    <string name="label_custom_category">Keterangan / Nama Kategori Lainnya</string>
+    <string name="hint_custom_category_expense">Mis. Servis motor, hadiah, donasi…</string>
+    <string name="hint_custom_category_income">Mis. Cashback, jual barang bekas, dividen…</string>
     <string name="label_note_optional">Catatan (opsional)</string>
     <string name="hint_note">Mis. Kopi pagi, bayar listrik…</string>
     <string name="label_date">Tanggal</string>
@@ -86,4 +90,14 @@
     <string name="empty_budgets_desc">Tetapkan batas pengeluaran per kategori agar keuangan tetap terkendali.</string>
     <string name="empty_goals_title">Belum ada target tabungan</string>
     <string name="empty_goals_desc">Buat target seperti Dana Darurat, Gadget, atau Liburan dan pantau progresnya.</string>
+
+    <!-- PDF Export & Info -->
+    <string name="action_export_pdf">Export ke PDF</string>
+    <string name="analytics_export_pdf_title">Export Laporan Keuangan</string>
+    <string name="analytics_export_pdf_desc">Unduh rekapitulasi pemasukan, pengeluaran, ringkasan kategori, dan tabel transaksi siap cetak.</string>
+    <string name="info_title">Info &amp; Bantuan</string>
+    <string name="info_subtitle">Panduan penggunaan, FAQ, dan informasi pengembang</string>
+    <string name="info_faq_section">Pertanyaan Umum (FAQ)</string>
+    <string name="info_developer_section">Kontak &amp; Pengembang</string>
+    <string name="info_credit_text">CREDIT BY LIWIRYA</string>
 </resources>

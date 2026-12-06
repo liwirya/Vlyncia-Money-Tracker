@@ -29,11 +29,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,7 +66,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.VlynciaDatabase
@@ -76,6 +80,7 @@ import com.example.ui.VlynciaViewModel
 import com.example.ui.components.brutalShadow
 import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.InfoScreen
 import com.example.ui.screens.ManageWalletsSheet
 import com.example.ui.screens.PlanScreen
 import com.example.ui.screens.TransactionEditorSheet
@@ -98,7 +103,8 @@ enum class AppDestination(
     HOME("dashboard", R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
     TRANSACTIONS("transactions", R.string.nav_transactions, Icons.Rounded.ReceiptLong, Icons.Outlined.ReceiptLong),
     ANALYTICS("analytics", R.string.nav_analytics, Icons.Rounded.BarChart, Icons.Outlined.BarChart),
-    PLAN("plan", R.string.nav_plan, Icons.Rounded.Flag, Icons.Outlined.Flag)
+    PLAN("plan", R.string.nav_plan, Icons.Rounded.Flag, Icons.Outlined.Flag),
+    INFO("info", R.string.nav_info, Icons.Rounded.Info, Icons.Outlined.Info)
 }
 
 class MainActivity : ComponentActivity() {
@@ -178,24 +184,26 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                 }
             },
             floatingActionButton = {
-                val fabShape = RoundedCornerShape(16.dp)
-                Box(
-                    modifier = Modifier
-                        .brutalShadow(cornerRadius = 16.dp, shadowOffset = 4.dp)
-                        .size(56.dp)
-                        .clip(fabShape)
-                        .background(CrimsonPrimary)
-                        .border(2.dp, BrutalInk, fabShape)
-                        .clickable { openNewTransaction(TransactionType.EXPENSE) }
-                        .testTag("fab_add_transaction"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.action_add_transaction),
-                        tint = BrutalWhite,
-                        modifier = Modifier.size(26.dp)
-                    )
+                if (currentDestination != AppDestination.INFO) {
+                    val fabShape = RoundedCornerShape(16.dp)
+                    Box(
+                        modifier = Modifier
+                            .brutalShadow(cornerRadius = 16.dp, shadowOffset = 4.dp)
+                            .size(56.dp)
+                            .clip(fabShape)
+                            .background(CrimsonPrimary)
+                            .border(2.dp, BrutalInk, fabShape)
+                            .clickable { openNewTransaction(TransactionType.EXPENSE) }
+                            .testTag("fab_add_transaction"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.action_add_transaction),
+                            tint = BrutalWhite,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
                 }
             },
             bottomBar = {
@@ -223,9 +231,12 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                         Text(
                                             text = stringResource(dest.labelRes),
                                             style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.5.sp,
                                                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
                                             ),
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
@@ -359,7 +370,8 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                 onSelectAnalyticsYear = viewModel::selectAnalyticsYear,
                                 onToggleComparisonYear = viewModel::toggleComparisonYear,
                                 onSetComparisonYears = viewModel::setComparisonYears,
-                                onAddTransactionClick = { openNewTransaction(TransactionType.EXPENSE) }
+                                onAddTransactionClick = { openNewTransaction(TransactionType.EXPENSE) },
+                                onExportMessage = viewModel::showSnackbar
                             )
 
                             AppDestination.PLAN -> PlanScreen(
@@ -387,6 +399,10 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                 onDeleteGoal = viewModel::deleteSavingsGoal,
                                 onDepositGoal = viewModel::depositToGoal
                             )
+
+                            AppDestination.INFO -> InfoScreen(
+                                onBackToHome = { currentDestination = AppDestination.HOME }
+                            )
                         }
                     }
                 }
@@ -400,12 +416,13 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
             initialTransaction = editingTransaction,
             defaultType = defaultNewTxType,
             onDismiss = { showTransactionSheet = false },
-            onSave = { existingId, type, amount, categoryKey, walletId, destWalletId, recipientProvider, recipientAccountNumber, recipientName, note, ts ->
+            onSave = { existingId, type, amount, categoryKey, customCategoryName, walletId, destWalletId, recipientProvider, recipientAccountNumber, recipientName, note, ts ->
                 viewModel.saveTransaction(
                     existingId = existingId,
                     type = type,
                     amount = amount,
                     categoryKey = categoryKey,
+                    customCategoryName = customCategoryName,
                     walletId = walletId,
                     destinationWalletId = destWalletId,
                     recipientProvider = recipientProvider,
