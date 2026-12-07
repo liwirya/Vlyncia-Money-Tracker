@@ -509,6 +509,9 @@ fun TransactionRowItem(
                 destWallet != null -> append("$sourceWallet → $destWallet")
                 else -> append(sourceWallet)
             }
+            if (transaction.adminFee > 0L) {
+                append(" • Admin ${CurrencyFormatter.formatRupiah(transaction.adminFee)}")
+            }
         } else {
             append(sourceWallet)
         }

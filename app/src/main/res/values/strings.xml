@@ -27,6 +27,9 @@
 
     <!-- Dashboard -->
     <string name="label_total_balance">Total Saldo Bersih</string>
+    <string name="label_total_assets">Total Aset Semua Dompet</string>
+    <string name="label_bank_cards">Kartu Bank</string>
+    <string name="action_open_cards">Lihat Kartu</string>
     <string name="label_income">Pemasukan</string>
     <string name="label_expense">Pengeluaran</string>
     <string name="label_transfer">Transfer</string>

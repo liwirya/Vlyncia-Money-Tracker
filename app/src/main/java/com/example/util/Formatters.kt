@@ -270,6 +270,72 @@ object DateTimeHelper {
         return sdf.format(Date(millis))
     }
 
+    fun effectiveDeductionDay(year: Int, month: Int, configuredDay: Int): Int {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, (month - 1).coerceIn(0, 11))
+            set(Calendar.DAY_OF_MONTH, 1)
+        }
+        val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        return if (configuredDay >= 29) maxDay else configuredDay.coerceIn(1, maxDay)
+    }
+
+    fun localMillisForDate(year: Int, month: Int, day: Int, hour: Int = 9, minute: Int = 0): Long {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, (month - 1).coerceIn(0, 11))
+            set(Calendar.DAY_OF_MONTH, effectiveDeductionDay(year, month, day))
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return cal.timeInMillis
+    }
+
+    fun formatDeductionDayLabel(configuredDay: Int): String =
+        if (configuredDay >= 29) "Akhir Bulan" else "Tanggal $configuredDay"
+
+    fun nextAdminFeeScheduleText(
+        autoDeductEnabled: Boolean,
+        monthlyFee: Long,
+        configuredDay: Int,
+        lastDeductedPeriod: String
+    ): String {
+        if (monthlyFee <= 0L) return "Bebas Biaya Admin"
+        if (!autoDeductEnabled) return "Potongan otomatis nonaktif"
+
+        val now = Calendar.getInstance()
+        val nowYear = now.get(Calendar.YEAR)
+        val nowMonth = now.get(Calendar.MONTH) + 1
+        val nowDay = now.get(Calendar.DAY_OF_MONTH)
+        val currentPeriod = monthKeyOf(nowYear, nowMonth)
+
+        return if (lastDeductedPeriod >= currentPeriod) {
+            val nextMonthKey = shiftMonthKey(currentPeriod, 1)
+            val (ny, nm) = parseMonthKey(nextMonthKey)
+            val nextDay = effectiveDeductionDay(ny, nm, configuredDay)
+            "Terpotong bulan ini • Berikutnya: $nextDay ${monthNameShort(nm)} $ny"
+        } else {
+            val thisMonthDay = effectiveDeductionDay(nowYear, nowMonth, configuredDay)
+            if (nowDay > thisMonthDay) {
+                "Siap dipotong bulan ini ($thisMonthDay ${monthNameShort(nowMonth)} $nowYear)"
+            } else {
+                "Akan dipotong: $thisMonthDay ${monthNameShort(nowMonth)} $nowYear"
+            }
+        }
+    }
+
+    fun formatAccountNumber(raw: String, hidden: Boolean = false): String {
+        val digits = raw.filter { it.isDigit() }
+        if (digits.isEmpty()) return "Belum ada no. rekening"
+        if (hidden) {
+            val tail = digits.takeLast(4)
+            return "•••• •••• $tail"
+        }
+        return digits.chunked(4).joinToString(" ")
+    }
+
     private fun parseMonthKey(monthKey: String): Pair<Int, Int> {
         val parts = monthKey.split("-")
         val year = parts.getOrNull(0)?.toIntOrNull() ?: Calendar.getInstance().get(Calendar.YEAR)

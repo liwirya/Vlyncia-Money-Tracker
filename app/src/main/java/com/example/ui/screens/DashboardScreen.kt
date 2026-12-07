@@ -26,9 +26,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.ReceiptLong
@@ -56,10 +59,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.model.IndonesianBankCatalog
 import com.example.data.model.TransactionEntity
 import com.example.data.model.TransactionType
 import com.example.data.model.WalletEntity
+import com.example.data.model.WalletType
 import com.example.ui.VlynciaUiState
 import com.example.ui.components.BrutalProgressBar
 import com.example.ui.components.BrutalTokens
@@ -103,6 +106,7 @@ fun DashboardScreen(
     onWalletClick: (WalletEntity) -> Unit,
     onAddWalletClick: () -> Unit,
     onManageWalletsClick: () -> Unit,
+    onOpenCardsClick: () -> Unit,
     onOpenBudgetsClick: () -> Unit,
     onOpenGoalsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -247,9 +251,9 @@ fun DashboardScreen(
             }
         }
 
-        // 3. Multi-Wallet Uniform Carousel
+        // 3. Multi-Wallet Uniform Carousel + Bank Cards Shortcut
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeaderRow(
                     title = stringResource(R.string.label_wallets),
                     actionLabel = stringResource(R.string.action_manage_wallets),
@@ -271,6 +275,15 @@ fun DashboardScreen(
                         AddWalletCard(onClick = onAddWalletClick)
                     }
                 }
+
+                // Quick Shortcut to Kartu Bank & Biaya Admin Bulanan section
+                BankCardsQuickBanner(
+                    cardCount = state.bankWallets.size,
+                    totalBankBalance = state.totalBankBalance,
+                    totalMonthlyAdminFees = state.totalMonthlyAdminFees,
+                    isHidden = state.isBalanceHidden,
+                    onClick = onOpenCardsClick
+                )
             }
         }
 
@@ -358,7 +371,24 @@ private fun HeroBalanceCard(
     monthLabel: String,
     isHidden: Boolean
 ) {
-    val net = monthlyIncome - monthlyExpense
+    // Rumus wajib: Total Saldo Bersih = Total Pemasukan - Total Pengeluaran
+    val netBalance = monthlyIncome - monthlyExpense
+    val statusLabel = when {
+        netBalance < 0L -> "Defisit"
+        netBalance > 0L -> "Surplus"
+        else -> "Seimbang"
+    }
+    val pillBg = when {
+        netBalance < 0L -> CrimsonPrimary
+        netBalance > 0L -> BrutalMintFill
+        else -> BrutalSand
+    }
+    val pillFg = if (netBalance < 0L) BrutalWhite else BrutalInk
+    val netValueColor = when {
+        netBalance < 0L -> RoseExpense
+        netBalance > 0L -> EmeraldIncome
+        else -> BrutalInk
+    }
 
     VlynciaSurfaceCard(
         containerColor = BrutalYellow,
@@ -371,7 +401,7 @@ private fun HeroBalanceCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -387,21 +417,14 @@ private fun HeroBalanceCard(
                     color = BrutalInk,
                     maxLines = 1
                 )
-                val pillBg = if (net >= 0L) BrutalMintFill else CrimsonPrimary
-                val pillFg = if (net >= 0L) BrutalInk else BrutalWhite
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = pillBg,
                     border = BorderStroke(1.75.dp, BrutalInk)
                 ) {
-                    val deltaText = when {
-                        isHidden -> "••••"
-                        net > 0L -> "+${CurrencyFormatter.formatCompactRupiah(net)}"
-                        else -> CurrencyFormatter.formatCompactRupiah(net)
-                    }
                     Text(
-                        text = deltaText,
-                        style = MonoSmallStyle.copy(fontWeight = FontWeight.Bold),
+                        text = if (isHidden) "••••" else statusLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = pillFg,
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -411,21 +434,79 @@ private fun HeroBalanceCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = CurrencyFormatter.formatRupiah(totalBalance, hidden = isHidden),
-                    style = MonoHeroStyle.copy(fontSize = 31.sp, fontWeight = FontWeight.ExtraBold),
-                    color = BrutalInk,
+                    text = CurrencyFormatter.formatRupiah(
+                        amount = netBalance,
+                        hidden = isHidden,
+                        showPlusSign = true
+                    ),
+                    style = MonoHeroStyle.copy(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold),
+                    color = netValueColor,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("hero_total_balance")
                 )
                 Text(
-                    text = "Arus kas $monthLabel",
+                    text = "Pemasukan − Pengeluaran • $monthLabel",
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = BrutalInk.copy(alpha = 0.72f),
+                    color = BrutalInk.copy(alpha = 0.76f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            // Metrik terpisah: Total Aset / Total Saldo Semua Dompet (Tunai + Bank + E-Wallet)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = BrutalWhite,
+                border = BorderStroke(BrutalTokens.BorderControl, BrutalInk)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(BrutalBlueSoft)
+                                .border(1.25.dp, BrutalInk, RoundedCornerShape(7.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccountBalanceWallet,
+                                contentDescription = null,
+                                tint = BrutalInk,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.label_total_assets),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MutedSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = CurrencyFormatter.formatRupiah(totalBalance, hidden = isHidden),
+                        style = MonoBodyStyle.copy(fontWeight = FontWeight.ExtraBold),
+                        color = if (totalBalance < 0L) RoseExpense else BrutalInk,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.testTag("hero_total_assets")
+                    )
+                }
             }
 
             HorizontalDivider(color = BrutalInk, thickness = 2.dp)
@@ -453,6 +534,103 @@ private fun HeroBalanceCard(
                     iconTint = BrutalWhite,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BankCardsQuickBanner(
+    cardCount: Int,
+    totalBankBalance: Long,
+    totalMonthlyAdminFees: Long,
+    isHidden: Boolean,
+    onClick: () -> Unit
+) {
+    VlynciaSurfaceCard(
+        onClick = onClick,
+        containerColor = BrutalBlueSoft,
+        shadowOffset = 3.dp,
+        cornerRadius = 14.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("open_bank_cards_banner")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(BrutalBlueFill)
+                        .border(BrutalTokens.BorderControl, BrutalInk, RoundedCornerShape(11.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CreditCard,
+                        contentDescription = stringResource(R.string.label_bank_cards),
+                        tint = BrutalInk,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "${stringResource(R.string.label_bank_cards)} ($cardCount)",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = BrutalInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val subtitle = if (cardCount == 0) {
+                        "Kelola kartu debit & potongan biaya admin bulanan"
+                    } else if (totalMonthlyAdminFees > 0L) {
+                        "Saldo ${CurrencyFormatter.formatRupiah(totalBankBalance, hidden = isHidden)} • Admin ${CurrencyFormatter.formatCompactRupiah(totalMonthlyAdminFees)}/bln"
+                    } else {
+                        "Saldo ${CurrencyFormatter.formatRupiah(totalBankBalance, hidden = isHidden)} • Bebas biaya admin"
+                    }
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MutedSilver,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = BrutalWhite,
+                border = BorderStroke(1.5.dp, BrutalInk)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_open_cards),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = BrutalInk,
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = BrutalInk,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
         }
     }
@@ -575,9 +753,9 @@ private fun WalletCarouselCard(
 ) {
     val accent = Color(wallet.accentHex)
     val typeBadge = when (wallet.walletType) {
-        com.example.data.model.WalletType.BANK -> "Bank"
-        com.example.data.model.WalletType.EWALLET -> "E-Wallet"
-        com.example.data.model.WalletType.CASH -> "Tunai"
+        WalletType.BANK -> wallet.cardNetwork.ifBlank { "Bank" }
+        WalletType.EWALLET -> "E-Wallet"
+        WalletType.CASH -> "Tunai"
     }
 
     VlynciaSurfaceCard(

@@ -21,6 +21,9 @@ interface VlynciaDao {
     @Query("SELECT COUNT(*) FROM wallets")
     suspend fun getWalletCount(): Int
 
+    @Query("SELECT * FROM wallets ORDER BY id ASC")
+    suspend fun getAllWallets(): List<WalletEntity>
+
     @Query("SELECT * FROM wallets WHERE id = :walletId LIMIT 1")
     suspend fun getWalletById(walletId: Long): WalletEntity?
 
@@ -29,6 +32,9 @@ interface VlynciaDao {
 
     @Update
     suspend fun updateWallet(wallet: WalletEntity)
+
+    @Query("UPDATE wallets SET balance = :newBalance WHERE id = :walletId")
+    suspend fun setWalletBalance(walletId: Long, newBalance: Long)
 
     @Query("UPDATE wallets SET balance = balance + :delta WHERE id = :walletId")
     suspend fun adjustWalletBalance(walletId: Long, delta: Long)
@@ -39,6 +45,12 @@ interface VlynciaDao {
     // --- Transactions ---
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC, id DESC")
     fun observeAllTransactions(): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions ORDER BY timestamp DESC, id DESC")
+    suspend fun getAllTransactions(): List<TransactionEntity>
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE walletId = :walletId AND categoryKey = 'bank_admin' AND monthKey = :monthKey")
+    suspend fun countAdminFeeTransactionsForPeriod(walletId: Long, monthKey: String): Int
 
     @Query("SELECT * FROM transactions WHERE monthKey = :monthKey ORDER BY timestamp DESC, id DESC")
     fun observeTransactionsForMonth(monthKey: String): Flow<List<TransactionEntity>>

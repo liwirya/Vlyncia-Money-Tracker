@@ -18,7 +18,7 @@ import com.example.data.model.WalletEntity
         BudgetEntity::class,
         SavingsGoalEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class VlynciaDatabase : RoomDatabase() {
@@ -49,6 +49,32 @@ abstract class VlynciaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN adminFee INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN initialBalance INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN cardPresetId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN cardName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN cardNetwork TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN cardHolderName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN monthlyAdminFee INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN autoDeductAdminFee INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN adminFeeDeductionDay INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN lastAdminFeeDeductedPeriod TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE wallets ADD COLUMN cardThemeKey TEXT NOT NULL DEFAULT ''")
+                // Preserve existing wallet balances accurately by back-calculating initialBalance
+                db.execSQL(
+                    """
+                    UPDATE wallets SET initialBalance = balance
+                      - COALESCE((SELECT SUM(amount) FROM transactions WHERE type = 'INCOME' AND walletId = wallets.id), 0)
+                      + COALESCE((SELECT SUM(amount) FROM transactions WHERE type = 'EXPENSE' AND walletId = wallets.id), 0)
+                      + COALESCE((SELECT SUM(amount + adminFee) FROM transactions WHERE type = 'TRANSFER' AND walletId = wallets.id), 0)
+                      - COALESCE((SELECT SUM(amount) FROM transactions WHERE type = 'TRANSFER' AND destinationWalletId = wallets.id AND destinationWalletId != walletId), 0)
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): VlynciaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -56,7 +82,7 @@ abstract class VlynciaDatabase : RoomDatabase() {
                     VlynciaDatabase::class.java,
                     "vlyncia_money_tracker.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -86,9 +86,13 @@ object PdfReportGenerator {
         val totalIncome = sortedTxs
             .filter { it.transactionType == TransactionType.INCOME }
             .sumOf { it.amount }
-        val totalExpense = sortedTxs
-            .filter { it.transactionType == TransactionType.EXPENSE }
-            .sumOf { it.amount }
+        val totalExpense = sortedTxs.sumOf { tx ->
+            when (tx.transactionType) {
+                TransactionType.EXPENSE -> tx.amount
+                TransactionType.TRANSFER -> tx.adminFee.coerceAtLeast(0L)
+                TransactionType.INCOME -> 0L
+            }
+        }
         val netCashflow = totalIncome - totalExpense
         val periodText = DateTimeHelper.formatMonthRange(config.startMonthKey, config.endMonthKey)
         val printedDate = DateTimeHelper.formatFullDate(System.currentTimeMillis())

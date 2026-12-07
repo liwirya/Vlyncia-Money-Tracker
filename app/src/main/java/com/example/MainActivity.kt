@@ -75,10 +75,12 @@ import com.example.data.local.VlynciaDatabase
 import com.example.data.model.TransactionEntity
 import com.example.data.model.TransactionType
 import com.example.data.model.WalletEntity
+import com.example.data.model.WalletType
 import com.example.data.repository.MoneyRepository
 import com.example.ui.VlynciaViewModel
 import com.example.ui.components.brutalShadow
 import com.example.ui.screens.AnalyticsScreen
+import com.example.ui.screens.BankCardDetailSheet
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.InfoScreen
 import com.example.ui.screens.ManageWalletsSheet
@@ -140,8 +142,11 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
     var defaultNewTxType by remember { mutableStateOf(TransactionType.EXPENSE) }
 
     var showManageWalletsSheet by remember { mutableStateOf(false) }
+    var manageWalletsInitialTab by remember { mutableIntStateOf(0) }
     var showWalletEditorSheet by remember { mutableStateOf(false) }
     var editingWallet by remember { mutableStateOf<WalletEntity?>(null) }
+    var defaultNewWalletType by remember { mutableStateOf(WalletType.BANK) }
+    var selectedCardDetailWalletId by remember { mutableStateOf<Long?>(null) }
 
     val openNewTransaction: (TransactionType) -> Unit = { type ->
         editingTransaction = null
@@ -325,14 +330,27 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                                     currentDestination = AppDestination.TRANSACTIONS
                                 },
                                 onWalletClick = { wallet ->
-                                    editingWallet = wallet
-                                    showWalletEditorSheet = true
+                                    if (wallet.walletType == WalletType.BANK) {
+                                        viewModel.checkDueBankAdminFees()
+                                        selectedCardDetailWalletId = wallet.id
+                                    } else {
+                                        editingWallet = wallet
+                                        showWalletEditorSheet = true
+                                    }
                                 },
                                 onAddWalletClick = {
                                     editingWallet = null
+                                    defaultNewWalletType = WalletType.BANK
                                     showWalletEditorSheet = true
                                 },
                                 onManageWalletsClick = {
+                                    viewModel.checkDueBankAdminFees()
+                                    manageWalletsInitialTab = 0
+                                    showManageWalletsSheet = true
+                                },
+                                onOpenCardsClick = {
+                                    viewModel.checkDueBankAdminFees()
+                                    manageWalletsInitialTab = 1
                                     showManageWalletsSheet = true
                                 },
                                 onOpenBudgetsClick = {
@@ -416,7 +434,7 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
             initialTransaction = editingTransaction,
             defaultType = defaultNewTxType,
             onDismiss = { showTransactionSheet = false },
-            onSave = { existingId, type, amount, categoryKey, customCategoryName, walletId, destWalletId, recipientProvider, recipientAccountNumber, recipientName, note, ts ->
+            onSave = { existingId, type, amount, categoryKey, customCategoryName, walletId, destWalletId, recipientProvider, recipientAccountNumber, recipientName, adminFee, note, ts ->
                 viewModel.saveTransaction(
                     existingId = existingId,
                     type = type,
@@ -428,6 +446,7 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                     recipientProvider = recipientProvider,
                     recipientAccountNumber = recipientAccountNumber,
                     recipientName = recipientName,
+                    adminFee = adminFee,
                     note = note,
                     timestamp = ts
                 )
@@ -443,11 +462,16 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
     if (showManageWalletsSheet) {
         ManageWalletsSheet(
             wallets = state.wallets,
+            bankWallets = state.bankWallets,
             totalBalance = state.totalBalance,
+            totalBankBalance = state.totalBankBalance,
+            totalMonthlyAdminFees = state.totalMonthlyAdminFees,
             isHidden = state.isBalanceHidden,
+            initialTab = manageWalletsInitialTab,
             onDismiss = { showManageWalletsSheet = false },
-            onAddWalletClick = {
+            onAddWalletClick = { type ->
                 editingWallet = null
+                defaultNewWalletType = type
                 showWalletEditorSheet = true
             },
             onEditWalletClick = { wallet ->
@@ -455,7 +479,32 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                 showWalletEditorSheet = true
             },
             onDeleteWalletClick = { wallet ->
+                if (selectedCardDetailWalletId == wallet.id) {
+                    selectedCardDetailWalletId = null
+                }
                 viewModel.deleteWallet(wallet)
+            },
+            onCardClick = { cardWallet ->
+                selectedCardDetailWalletId = cardWallet.id
+            }
+        )
+    }
+
+    val liveCardDetailWallet = selectedCardDetailWalletId?.let { id ->
+        state.wallets.firstOrNull { it.id == id }
+    }
+    if (liveCardDetailWallet != null) {
+        BankCardDetailSheet(
+            cardWallet = liveCardDetailWallet,
+            allTransactions = state.allTransactions,
+            isBalanceHidden = state.isBalanceHidden,
+            onDismiss = { selectedCardDetailWalletId = null },
+            onEditCardClick = { card ->
+                editingWallet = card
+                showWalletEditorSheet = true
+            },
+            onDeductAdminNowClick = { walletId ->
+                viewModel.deductAdminFeeManually(walletId)
             }
         )
     }
@@ -463,9 +512,10 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
     if (showWalletEditorSheet) {
         WalletEditorSheet(
             initialWallet = editingWallet,
+            defaultType = defaultNewWalletType,
             canDelete = state.wallets.size > 1,
             onDismiss = { showWalletEditorSheet = false },
-            onSave = { id, name, type, balance, accentHex, iconKey, accountNumber ->
+            onSave = { id, name, type, balance, accentHex, iconKey, accountNumber, cardPresetId, cardName, cardNetwork, cardHolderName, monthlyAdminFee, autoDeductAdminFee, adminFeeDeductionDay, lastAdminFeeDeductedPeriod, cardThemeKey ->
                 viewModel.saveWallet(
                     existingId = id,
                     name = name,
@@ -473,11 +523,23 @@ fun VlynciaMoneyApp(viewModel: VlynciaViewModel) {
                     balance = balance,
                     accentHex = accentHex,
                     iconKey = iconKey,
-                    accountNumber = accountNumber
+                    accountNumber = accountNumber,
+                    cardPresetId = cardPresetId,
+                    cardName = cardName,
+                    cardNetwork = cardNetwork,
+                    cardHolderName = cardHolderName,
+                    monthlyAdminFee = monthlyAdminFee,
+                    autoDeductAdminFee = autoDeductAdminFee,
+                    adminFeeDeductionDay = adminFeeDeductionDay,
+                    lastAdminFeeDeductedPeriod = lastAdminFeeDeductedPeriod,
+                    cardThemeKey = cardThemeKey
                 )
                 showWalletEditorSheet = false
             },
             onDelete = { wallet ->
+                if (selectedCardDetailWalletId == wallet.id) {
+                    selectedCardDetailWalletId = null
+                }
                 viewModel.deleteWallet(wallet)
                 showWalletEditorSheet = false
             }

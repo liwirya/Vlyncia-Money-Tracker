@@ -47,13 +47,33 @@ data class WalletEntity(
     val name: String,
     val type: String, // WalletType.name
     val balance: Long = 0L,
+    val initialBalance: Long = 0L,
     val accentHex: Long = 0xFFDC2645,
     val iconKey: String = "wallet_cash",
     val accountNumber: String = "",
+    val cardPresetId: String = "",
+    val cardName: String = "",
+    val cardNetwork: String = "", // GPN, Mastercard, Visa, or ""
+    val cardHolderName: String = "",
+    val monthlyAdminFee: Long = 0L,
+    val autoDeductAdminFee: Boolean = false,
+    val adminFeeDeductionDay: Int = 1, // 1..28 or 31 for Akhir Bulan
+    val lastAdminFeeDeductedPeriod: String = "", // YYYY-MM
+    val cardThemeKey: String = "",
     val createdAt: Long = System.currentTimeMillis()
 ) {
     val walletType: WalletType
         get() = WalletType.entries.firstOrNull { it.name == type } ?: WalletType.CASH
+
+    fun displayCardTitle(): String {
+        val base = cardName.trim().ifEmpty { name.trim() }
+        val net = cardNetwork.trim()
+        return if (net.isNotEmpty() && !net.equals("Lainnya", ignoreCase = true) && !base.contains(net, ignoreCase = true)) {
+            "$base • $net"
+        } else {
+            base
+        }
+    }
 }
 
 @Entity(
@@ -75,6 +95,7 @@ data class TransactionEntity(
     val recipientProvider: String = "",
     val recipientAccountNumber: String = "",
     val recipientName: String = "",
+    val adminFee: Long = 0L,
     val note: String = "",
     val timestamp: Long = System.currentTimeMillis(),
     val monthKey: String // YYYY-MM
@@ -135,6 +156,7 @@ object CategoryCatalog {
         CategoryMeta("housing", "Tempat Tinggal", TransactionType.EXPENSE, Icons.Rounded.Home, Color(0xFF14B8A6)),
         CategoryMeta("fashion", "Gaya & Pakaian", TransactionType.EXPENSE, Icons.Rounded.Checkroom, Color(0xFFD946EF)),
         CategoryMeta("savings", "Setor Tabungan", TransactionType.EXPENSE, Icons.Rounded.Savings, Color(0xFF22C58B)),
+        CategoryMeta("bank_admin", "Biaya Admin Bank", TransactionType.EXPENSE, Icons.Rounded.AccountBalance, Color(0xFF64748B)),
         CategoryMeta("other_expense", "Lainnya", TransactionType.EXPENSE, Icons.Rounded.MoreHoriz, Color(0xFF94A3B8))
     )
 

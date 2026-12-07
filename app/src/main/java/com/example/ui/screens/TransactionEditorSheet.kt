@@ -113,6 +113,7 @@ fun TransactionEditorSheet(
         recipientProvider: String,
         recipientAccountNumber: String,
         recipientName: String,
+        adminFee: Long,
         note: String,
         timestamp: Long
     ) -> Unit,
@@ -130,6 +131,13 @@ fun TransactionEditorSheet(
             } else ""
         )
     }
+    var adminFeeText by remember(initialTransaction) {
+        mutableStateOf(
+            if (initialTransaction != null && initialTransaction.adminFee > 0L) {
+                CurrencyFormatter.formatInputGrouping(initialTransaction.adminFee.toString())
+            } else ""
+        )
+    }
     var selectedCategoryKey by remember(initialTransaction, defaultType) {
         mutableStateOf(
             initialTransaction?.categoryKey
@@ -139,12 +147,15 @@ fun TransactionEditorSheet(
     var customCategoryName by remember(initialTransaction) {
         mutableStateOf(initialTransaction?.customCategoryName ?: "")
     }
-    var selectedWalletId by remember(initialTransaction, wallets) {
+    var selectedWalletId by remember(initialTransaction) {
         mutableLongStateOf(
             initialTransaction?.walletId ?: wallets.firstOrNull()?.id ?: 0L
         )
     }
-    var destinationWalletId by remember(initialTransaction, wallets) {
+    if (selectedWalletId == 0L || wallets.none { it.id == selectedWalletId }) {
+        wallets.firstOrNull()?.id?.let { selectedWalletId = it }
+    }
+    var destinationWalletId by remember(initialTransaction) {
         mutableStateOf<Long?>(initialTransaction?.destinationWalletId)
     }
 
@@ -502,6 +513,68 @@ fun TransactionEditorSheet(
                         }
                     }
                 }
+
+                // Optional Transfer Admin Fee (counts as Expense & reduces source wallet balance)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = adminFeeText,
+                        onValueChange = { raw ->
+                            adminFeeText = CurrencyFormatter.formatInputGrouping(raw)
+                        },
+                        label = { Text("Biaya Admin Transfer (opsional)") },
+                        placeholder = { Text("0 (Gratis)", color = MutedSilver) },
+                        prefix = {
+                            Text(
+                                text = "Rp ",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = BrutalInk
+                            )
+                        },
+                        supportingText = {
+                            Text(
+                                text = "Nominal transfer antar dompet tidak merusak Saldo Bersih; hanya biaya admin yang tercatat sebagai pengeluaran.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MutedSilver
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = BrutalWhite,
+                            unfocusedContainerColor = BrutalWhite,
+                            focusedBorderColor = BrutalInk,
+                            unfocusedBorderColor = BrutalInk,
+                            focusedLabelColor = BrutalInk,
+                            cursorColor = CrimsonPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("tx_transfer_admin_fee_input")
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        listOf(0L to "Gratis", 2_500L to "BI-FAST 2,5rb", 6_500L to "Antar Bank 6,5rb").forEach { (feeVal, feeLabel) ->
+                            Surface(
+                                onClick = {
+                                    adminFeeText = if (feeVal == 0L) "" else CurrencyFormatter.formatInputGrouping(feeVal.toString())
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                color = BrutalWhite,
+                                border = BorderStroke(BrutalTokens.BorderControl, BrutalInk)
+                            ) {
+                                Text(
+                                    text = feeLabel,
+                                    style = MonoSmallStyle.copy(fontWeight = FontWeight.Bold),
+                                    color = BrutalInk,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // 4. Category Selection (for Expense / Income)
@@ -670,6 +743,9 @@ fun TransactionEditorSheet(
                 text = if (initialTransaction == null) "Simpan ${selectedType.label}" else "Simpan Perubahan",
                 onClick = {
                     val amount = CurrencyFormatter.parseRupiahInput(amountText)
+                    val parsedTransferAdminFee = if (selectedType == TransactionType.TRANSFER) {
+                        CurrencyFormatter.parseRupiahInput(adminFeeText)
+                    } else 0L
                     val cleanAccountNum = recipientAccountNumber.filter { it.isDigit() }
                     val cleanRecipientName = recipientName.trim()
 
@@ -699,6 +775,7 @@ fun TransactionEditorSheet(
                                     selectedDestBank!!.shortName,
                                     cleanAccountNum,
                                     cleanRecipientName,
+                                    parsedTransferAdminFee,
                                     note,
                                     timestampMillis
                                 )
@@ -723,6 +800,7 @@ fun TransactionEditorSheet(
                                     selectedDestEWallet!!.name,
                                     cleanAccountNum,
                                     cleanRecipientName,
+                                    parsedTransferAdminFee,
                                     note,
                                     timestampMillis
                                 )
@@ -746,6 +824,7 @@ fun TransactionEditorSheet(
                                     "",
                                     "",
                                     "",
+                                    parsedTransferAdminFee,
                                     note,
                                     timestampMillis
                                 )
@@ -769,6 +848,7 @@ fun TransactionEditorSheet(
                                 "",
                                 "",
                                 "",
+                                0L,
                                 note,
                                 timestampMillis
                             )

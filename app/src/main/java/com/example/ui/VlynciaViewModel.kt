@@ -11,7 +11,10 @@ import com.example.data.model.TransactionEntity
 import com.example.data.model.TransactionType
 import com.example.data.model.WalletEntity
 import com.example.data.model.WalletType
+import com.example.data.repository.AdminFeeDeductionResult
 import com.example.data.repository.MoneyRepository
+import com.example.data.repository.WalletBalanceCalculator
+import com.example.util.CurrencyFormatter
 import com.example.util.DateTimeHelper
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -85,7 +88,11 @@ data class VlynciaUiState(
     val selectedAnalyticsYear: Int = DateTimeHelper.currentYear(),
     val isBalanceHidden: Boolean = false,
     val wallets: List<WalletEntity> = emptyList(),
+    val bankWallets: List<WalletEntity> = emptyList(),
+    /** Total Aset / Total Saldo Semua Dompet (Tunai + Bank + E-Wallet). */
     val totalBalance: Long = 0L,
+    val totalBankBalance: Long = 0L,
+    val totalMonthlyAdminFees: Long = 0L,
     val monthlyIncome: Long = 0L,
     val monthlyExpense: Long = 0L,
     val recentTransactions: List<TransactionEntity> = emptyList(),
@@ -116,7 +123,12 @@ data class VlynciaUiState(
     val totalGoalsSaved: Long = 0L,
     val totalGoalsTarget: Long = 0L
 ) {
+    /**
+     * Rumus wajib Total Saldo Bersih (Arus Kas Bersih):
+     * Total Saldo Bersih = Total Pemasukan - Total Pengeluaran
+     */
     val netCashflow: Long get() = monthlyIncome - monthlyExpense
+    val totalAssets: Long get() = totalBalance
     val walletsById: Map<Long, WalletEntity> get() = wallets.associateBy { it.id }
 }
 
@@ -128,6 +140,12 @@ private data class FilterState(
     val searchQuery: String,
     val typeFilter: TransactionType?,
     val walletFilterId: Long?
+)
+
+private data class ExpenseSlice(
+    val categoryKey: String,
+    val customCategoryName: String,
+    val amount: Long
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -155,6 +173,13 @@ class VlynciaViewModel(
     init {
         viewModelScope.launch {
             repository.ensureStarterWallets()
+            repository.reconcileAllWalletBalances()
+            val deductedCount = repository.processDueBankAdminFees()
+            if (deductedCount > 0) {
+                _snackbarMessages.tryEmit(
+                    "$deductedCount potongan biaya admin bulanan kartu bank otomatis dicatat"
+                )
+            }
         }
     }
 
@@ -206,13 +231,17 @@ class VlynciaViewModel(
         filterState,
         coreDataFlow
     ) { filters, data ->
-        val totalBalance = data.wallets.sumOf { it.balance }
-        val monthlyIncome = data.monthTxs
-            .filter { it.transactionType == TransactionType.INCOME }
-            .sumOf { it.amount }
-        val monthlyExpense = data.monthTxs
-            .filter { it.transactionType == TransactionType.EXPENSE }
-            .sumOf { it.amount }
+        // Single source of truth: compute every wallet's exact live balance from initialBalance + allTransactions
+        val effectiveWallets = WalletBalanceCalculator.recomputeWallets(data.wallets, data.allTxs)
+        val totalBalance = effectiveWallets.sumOf { it.balance }
+        val bankWallets = effectiveWallets.filter { it.walletType == WalletType.BANK }
+        val totalBankBalance = bankWallets.sumOf { it.balance }
+        val totalMonthlyAdminFees = bankWallets
+            .filter { it.autoDeductAdminFee && it.monthlyAdminFee > 0L }
+            .sumOf { it.monthlyAdminFee }
+
+        val monthlyIncome = data.monthTxs.sumOf { WalletBalanceCalculator.effectiveIncomeAmount(it) }
+        val monthlyExpense = data.monthTxs.sumOf { WalletBalanceCalculator.effectiveExpenseAmount(it) }
 
         val queryLower = filters.searchQuery.trim().lowercase()
         val filteredTxs = data.monthTxs.filter { tx ->
@@ -233,11 +262,8 @@ class VlynciaViewModel(
             .sortedByDescending { it.key }
             .map { (dayKey, items) ->
                 val dayNet = items.sumOf { tx ->
-                    when (tx.transactionType) {
-                        TransactionType.INCOME -> tx.amount
-                        TransactionType.EXPENSE -> -tx.amount
-                        TransactionType.TRANSFER -> 0L
-                    }
+                    WalletBalanceCalculator.effectiveIncomeAmount(tx) -
+                        WalletBalanceCalculator.effectiveExpenseAmount(tx)
                 }
                 DayTransactionGroup(
                     dayKey = dayKey,
@@ -247,17 +273,28 @@ class VlynciaViewModel(
                 )
             }
 
-        val expenseByCategoryKey = data.monthTxs
-            .filter { it.transactionType == TransactionType.EXPENSE }
-            .groupBy { it.categoryKey }
+        val expenseSlices = buildList {
+            for (tx in data.monthTxs) {
+                when (tx.transactionType) {
+                    TransactionType.EXPENSE -> add(
+                        ExpenseSlice(tx.categoryKey, tx.customCategoryName, tx.amount)
+                    )
+                    TransactionType.TRANSFER -> if (tx.adminFee > 0L) {
+                        add(ExpenseSlice("bank_admin", "", tx.adminFee))
+                    }
+                    TransactionType.INCOME -> Unit
+                }
+            }
+        }
 
-        val expenseBreakdown = data.monthTxs
-            .filter { it.transactionType == TransactionType.EXPENSE }
-            .groupBy { tx ->
-                if (CategoryCatalog.isOtherCategory(tx.categoryKey) && tx.customCategoryName.isNotBlank()) {
-                    "${tx.categoryKey}::${tx.customCategoryName.trim().lowercase()}"
+        val expenseByCategoryKey = expenseSlices.groupBy { it.categoryKey }
+
+        val expenseBreakdown = expenseSlices
+            .groupBy { slice ->
+                if (CategoryCatalog.isOtherCategory(slice.categoryKey) && slice.customCategoryName.isNotBlank()) {
+                    "${slice.categoryKey}::${slice.customCategoryName.trim().lowercase()}"
                 } else {
-                    tx.categoryKey
+                    slice.categoryKey
                 }
             }
             .entries
@@ -317,8 +354,8 @@ class VlynciaViewModel(
                 monthKey = mKey,
                 label = DateTimeHelper.formatMonthLabelOnly(mKey),
                 fullLabel = DateTimeHelper.formatMonthFull(mKey),
-                income = list.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount },
-                expense = list.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+                income = list.sumOf { WalletBalanceCalculator.effectiveIncomeAmount(it) },
+                expense = list.sumOf { WalletBalanceCalculator.effectiveExpenseAmount(it) }
             )
         }
 
@@ -330,8 +367,8 @@ class VlynciaViewModel(
                 monthKey = mKey,
                 label = DateTimeHelper.formatMonthLabelOnly(mKey),
                 fullLabel = DateTimeHelper.formatMonthFull(mKey),
-                income = list.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount },
-                expense = list.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+                income = list.sumOf { WalletBalanceCalculator.effectiveIncomeAmount(it) },
+                expense = list.sumOf { WalletBalanceCalculator.effectiveExpenseAmount(it) }
             )
         }
         val activeExpenseMonths = yearlyMonthlyTrend.filter { it.expense > 0L }
@@ -348,14 +385,14 @@ class VlynciaViewModel(
 
         val yearlyComparison = sortedSelectedYears.map { yr ->
             val yearTxs = txsByYear[yr].orEmpty()
-            val inc = yearTxs.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount }
-            val exp = yearTxs.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+            val inc = yearTxs.sumOf { WalletBalanceCalculator.effectiveIncomeAmount(it) }
+            val exp = yearTxs.sumOf { WalletBalanceCalculator.effectiveExpenseAmount(it) }
             val net = inc - exp
             val sRate = if (inc > 0L) ((net.toDouble() / inc.toDouble()) * 100.0).toInt() else null
 
             val prevTxs = txsByYear[yr - 1].orEmpty()
-            val prevInc = prevTxs.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount }
-            val prevExp = prevTxs.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+            val prevInc = prevTxs.sumOf { WalletBalanceCalculator.effectiveIncomeAmount(it) }
+            val prevExp = prevTxs.sumOf { WalletBalanceCalculator.effectiveExpenseAmount(it) }
 
             val expChange = if (prevExp > 0L) {
                 ((exp - prevExp).toDouble() / prevExp.toDouble()) * 100.0
@@ -396,8 +433,11 @@ class VlynciaViewModel(
             selectedMonthKey = filters.monthKey,
             selectedAnalyticsYear = filters.analyticsYear,
             isBalanceHidden = filters.isBalanceHidden,
-            wallets = data.wallets,
+            wallets = effectiveWallets,
+            bankWallets = bankWallets,
             totalBalance = totalBalance,
+            totalBankBalance = totalBankBalance,
+            totalMonthlyAdminFees = totalMonthlyAdminFees,
             monthlyIncome = monthlyIncome,
             monthlyExpense = monthlyExpense,
             recentTransactions = data.monthTxs.take(5),
@@ -429,6 +469,42 @@ class VlynciaViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = VlynciaUiState()
     )
+
+    fun checkDueBankAdminFees() {
+        viewModelScope.launch {
+            val deductedCount = repository.processDueBankAdminFees()
+            if (deductedCount > 0) {
+                _snackbarMessages.tryEmit(
+                    "$deductedCount potongan biaya admin bulanan kartu bank otomatis dicatat"
+                )
+            }
+        }
+    }
+
+    fun deductAdminFeeManually(walletId: Long) {
+        viewModelScope.launch {
+            when (val result = repository.deductAdminFeeManually(walletId)) {
+                is AdminFeeDeductionResult.Success -> {
+                    _snackbarMessages.tryEmit(
+                        "Biaya admin ${CurrencyFormatter.formatRupiah(result.amount)} dicatat untuk ${result.cardTitle}"
+                    )
+                }
+                is AdminFeeDeductionResult.AlreadyDeductedThisMonth -> {
+                    _snackbarMessages.tryEmit(
+                        "Biaya admin ${result.cardTitle} sudah terpotong di bulan ini"
+                    )
+                }
+                is AdminFeeDeductionResult.NoFeeConfigured -> {
+                    _snackbarMessages.tryEmit(
+                        "${result.cardTitle} bebas biaya admin (Rp 0)"
+                    )
+                }
+                AdminFeeDeductionResult.WalletNotFound -> {
+                    _snackbarMessages.tryEmit("Kartu bank tidak ditemukan")
+                }
+            }
+        }
+    }
 
     fun shiftMonth(delta: Int) {
         _selectedMonthKey.value = DateTimeHelper.shiftMonthKey(_selectedMonthKey.value, delta)
@@ -492,6 +568,7 @@ class VlynciaViewModel(
         recipientProvider: String = "",
         recipientAccountNumber: String = "",
         recipientName: String = "",
+        adminFee: Long = 0L,
         note: String,
         timestamp: Long
     ) {
@@ -501,6 +578,7 @@ class VlynciaViewModel(
             val resolvedCustomCategory = if (type != TransactionType.TRANSFER && CategoryCatalog.isOtherCategory(resolvedCategoryKey)) {
                 customCategoryName.trim()
             } else ""
+            val resolvedAdminFee = if (type == TransactionType.TRANSFER) adminFee.coerceAtLeast(0L) else 0L
             val entity = TransactionEntity(
                 id = existingId,
                 type = type.name,
@@ -512,16 +590,17 @@ class VlynciaViewModel(
                 recipientProvider = if (type == TransactionType.TRANSFER) recipientProvider.trim() else "",
                 recipientAccountNumber = if (type == TransactionType.TRANSFER) recipientAccountNumber.trim() else "",
                 recipientName = if (type == TransactionType.TRANSFER) recipientName.trim() else "",
+                adminFee = resolvedAdminFee,
                 note = note.trim(),
                 timestamp = timestamp,
                 monthKey = DateTimeHelper.monthKeyFromMillis(timestamp)
             )
             if (existingId == 0L) {
                 repository.addTransaction(entity)
-                _snackbarMessages.tryEmit("Transaksi berhasil dicatat")
+                _snackbarMessages.tryEmit("Transaksi berhasil dicatat & saldo diperbarui")
             } else {
                 repository.updateTransaction(entity)
-                _snackbarMessages.tryEmit("Transaksi berhasil diperbarui")
+                _snackbarMessages.tryEmit("Transaksi berhasil diperbarui & saldo disesuaikan")
             }
         }
     }
@@ -540,24 +619,45 @@ class VlynciaViewModel(
         balance: Long,
         accentHex: Long,
         iconKey: String = type.defaultIconKey,
-        accountNumber: String = ""
+        accountNumber: String = "",
+        cardPresetId: String = "",
+        cardName: String = "",
+        cardNetwork: String = "",
+        cardHolderName: String = "",
+        monthlyAdminFee: Long = 0L,
+        autoDeductAdminFee: Boolean = false,
+        adminFeeDeductionDay: Int = 28,
+        lastAdminFeeDeductedPeriod: String = "",
+        cardThemeKey: String = ""
     ) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            repository.upsertWallet(
-                WalletEntity(
-                    id = existingId,
-                    name = trimmed,
-                    type = type.name,
-                    balance = balance,
-                    accentHex = accentHex,
-                    iconKey = iconKey.ifBlank { type.defaultIconKey },
-                    accountNumber = accountNumber.trim()
-                )
+            val isBank = type == WalletType.BANK
+            val entity = WalletEntity(
+                id = existingId,
+                name = trimmed,
+                type = type.name,
+                balance = balance,
+                initialBalance = balance,
+                accentHex = accentHex,
+                iconKey = iconKey.ifBlank { type.defaultIconKey },
+                accountNumber = accountNumber.trim(),
+                cardPresetId = if (isBank) cardPresetId.trim() else "",
+                cardName = if (isBank) cardName.trim() else "",
+                cardNetwork = if (isBank) cardNetwork.trim() else "",
+                cardHolderName = if (isBank) cardHolderName.trim() else "",
+                monthlyAdminFee = if (isBank) monthlyAdminFee.coerceAtLeast(0L) else 0L,
+                autoDeductAdminFee = isBank && autoDeductAdminFee && monthlyAdminFee > 0L,
+                adminFeeDeductionDay = if (isBank) adminFeeDeductionDay.coerceIn(1, 31) else 28,
+                lastAdminFeeDeductedPeriod = if (isBank) lastAdminFeeDeductedPeriod.trim() else "",
+                cardThemeKey = if (isBank) cardThemeKey.trim() else ""
             )
+            repository.upsertWallet(entity, desiredCurrentBalance = balance)
+            val deductedCount = if (isBank) repository.processDueBankAdminFees() else 0
+            val baseMsg = if (existingId == 0L) "Dompet \"$trimmed\" ditambahkan" else "Dompet \"$trimmed\" diperbarui"
             _snackbarMessages.tryEmit(
-                if (existingId == 0L) "Dompet \"$trimmed\" ditambahkan" else "Dompet \"$trimmed\" diperbarui"
+                if (deductedCount > 0) "$baseMsg • Biaya admin bulan ini dicatat" else baseMsg
             )
         }
     }

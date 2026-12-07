@@ -115,6 +115,10 @@ private val vlynciaFaqItems = listOf(
     FaqItem(
         question = "Bagaimana cara mengatur Anggaran & Target Tabungan?",
         answer = "Buka tab Rencana. Di sub-tab Anggaran, tetapkan batas pengeluaran bulanan per kategori untuk memantau status aman/waspada. Di sub-tab Target Tabungan, buat target impian dan unggah foto barang atau tujuan impian Anda langsung dari galeri perangkat."
+    ),
+    FaqItem(
+        question = "Bagaimana cara kerja fitur Kartu Bank & Biaya Admin Bulanan?",
+        answer = "Saat menambah atau mengubah dompet bertipe Bank, pilih bank Indonesia, jenis kartu debit (GPN/Mastercard/Visa), lalu atur nominal dan tanggal potong biaya admin bulanan. Semua kartu bank tampil rapi di tab Kartu pada Kelola Dompet, dan potongan biaya admin otomatis tercatat secara offline tanpa ganda serta langsung mengurangi saldo kartu dan Total Saldo Bersih."
     )
 )
 
@@ -130,7 +134,7 @@ fun InfoScreen(
 
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    var expandedIndex by remember { mutableIntStateOf(0) }
+    var expandedIndex by remember { mutableIntStateOf(-1) }
 
     val openExternalUrl: (String) -> Unit = { url ->
         val openedViaIntent = runCatching {
@@ -202,7 +206,7 @@ fun InfoScreen(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "100% Offline • Data Lokal Aman",
+                                text = "Offline Aplikasi",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MutedSilver
                             )
